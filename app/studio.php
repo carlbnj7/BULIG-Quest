@@ -49,13 +49,15 @@ function studio_lessons_allowed(int $level):bool{return $level===1||studio_level
 /** v216 A level with a separate module for each grade: [grade => module id]; empty for one module. */
 function studio_grade_modules(int $level):array{static $c=[];return $c[$level]??=array_map('intval',array_column(rows('SELECT id,grade_level FROM modules WHERE level_id=? AND grade_level IS NOT NULL ORDER BY grade_level',[$level]),'id','grade_level'));}
 function studio_level_module(int $level):int{return (int)(val('SELECT id FROM modules WHERE level_id=? ORDER BY id LIMIT 1',[$level])?:0);}
-function studio_css_link():string{$u=function_exists('current_user')?current_user():null;return ($u&&(($u['role']??'')==='studio'||($u['active_role']??'')==='central_admin'||!empty($_SESSION['studio_dev'])))?'<link rel="stylesheet" href="'.asset_url('studio.css').'">':'';}
+function studio_css_link():string{$u=function_exists('current_user')?current_user():null;return ($u&&(in_array(($u['role']??''),['teacher','admin'],true)||($u['role']??'')==='studio'||($u['active_role']??'')==='central_admin'||!empty($_SESSION['studio_dev'])))?'<link rel="stylesheet" href="'.asset_url('studio.css').'">':'';}
 function studio_is_dev(?array $u):bool{return $u&&($u['role']??'')==='studio';}
+/** v221 Test as Pupil is also for teachers (it replaced Class Demo) and the Division Admin (to check changed content). */
+function studio_can_test(?array $u):bool{if(!$u||!empty($u['is_tester']))return false;$r=$u['role']??'';return $r==='studio'||$r==='teacher'||($r==='admin'&&empty($u['view_only'])&&in_array((string)($u['active_role']??''),['','central_admin'],true));}
 
 /* ---------- the yellow TEST MODE bar (on every page while a Content Developer tests as a pupil) ---------- */
 function studio_test_bar():string{
  if(empty($_SESSION['studio_dev']))return '';$u=current_user();if(!$u||empty($u['is_tester']))return '';
- return '<div class="st-testbar" role="status"><span class="st-tb-tag">'.icon('eye').'TEST MODE</span><span class="st-tb-tx">You are testing as a pupil. All levels are open and nothing here counts in any report.</span><form method="post">'.csrf_field().'<input type="hidden" name="action" value="studio_test_back"><button class="st-tb-btn">'.icon('arrow','flip').'Back to <span class="st-tb-long">Content </span>Studio</button></form></div>';
+ return '<div class="st-testbar" role="status"><span class="st-tb-tag">'.icon('eye').'TEST MODE</span><span class="st-tb-tx">You are testing as a pupil. All levels are open and nothing here counts in any report.</span><form method="post">'.csrf_field().'<input type="hidden" name="action" value="studio_test_back"><button class="st-tb-btn">'.icon('arrow','flip').'Back to <span class="st-tb-long">my </span>account</button></form></div>';
 }
 
 /* ---------- the test pupil ---------- */
@@ -95,12 +97,12 @@ function studio_action(string $action):never{
  $u=current_user();if(!$u)fail('Please sign in again.',401);
  if($action==='studio_test_back'){
   $dev=(int)($_SESSION['studio_dev']??0);if(!$dev||empty($u['is_tester'])||studio_tester_of($dev)!==(int)$u['id'])fail('Not in test mode.',403);
-  session_regenerate_id(true);$_SESSION['uid']=$dev;unset($_SESSION['studio_dev']);$_SESSION['active_role']='content_dev:0';$_SESSION['csrf']=bin2hex(random_bytes(32));
+  $back=$_SESSION['test_role_back']??'content_dev:0';session_regenerate_id(true);$_SESSION['uid']=$dev;unset($_SESSION['studio_dev'],$_SESSION['test_role_back']);if($back!==null)$_SESSION['active_role']=$back;else unset($_SESSION['active_role']);$_SESSION['csrf']=bin2hex(random_bytes(32));
   go('?page='.(($b=(string)($_SESSION['studio_back']??''))!==''?$b:'studio_test'));}
- if(!studio_is_dev($u))fail('Only the System Developer can do this.',403);
+ if(!studio_can_test($u))fail('Test as Pupil is for teachers, the Division Admin and the System Developer.',403);
  if($action==='studio_test_start'){
-  $grade=max(1,min(10,(int)($_POST['grade']??1)));$tid=studio_tester_make($u,$grade);$_SESSION['studio_back']='studio_test';
-  session_regenerate_id(true);$_SESSION['uid']=$tid;$_SESSION['studio_dev']=(int)$u['id'];unset($_SESSION['active_role'],$_SESSION['role_pop'],$_SESSION['hello']);$_SESSION['csrf']=bin2hex(random_bytes(32));
+  $grade=max(1,min(10,(int)($_POST['grade']??1)));$tid=studio_tester_make($u,$grade);$_SESSION['studio_back']='studio_test';$roleBack=$_SESSION['active_role']??null;
+  session_regenerate_id(true);$_SESSION['test_role_back']=$roleBack;$_SESSION['uid']=$tid;$_SESSION['studio_dev']=(int)$u['id'];unset($_SESSION['active_role'],$_SESSION['role_pop'],$_SESSION['hello']);$_SESSION['csrf']=bin2hex(random_bytes(32));
   go('?page=lessons');}
  if($action==='studio_test_reset'){$tid=studio_tester_of((int)$u['id']);if($tid)studio_tester_wipe($tid);audit('studio_test_reset','');flash('Your test pupil is fresh again: no answers, XP or badges.');go('?page=studio_test');}
  fail('The Content Studio was removed in v217.',410);
@@ -109,7 +111,7 @@ function studio_setup_card():bool{if(studio_ready())return false;echo '<section 
 function studio_test_view(array $u):void{
  if(studio_setup_card())return;$tid=studio_tester_of((int)$u['id']);$g=$tid?(int)val('SELECT grade_level FROM pupils WHERE user_id=?',[$tid]):1;
  $st=$tid?one('SELECT (SELECT COALESCE(total,0) FROM pupil_xp WHERE pupil_id=?) xp,(SELECT COUNT(*) FROM activity_completion WHERE pupil_id=?) acts,(SELECT COUNT(*) FROM pupil_progress WHERE pupil_id=? AND completed_at IS NOT NULL) lessons',[$tid,$tid,$tid]):null;
- echo hm_head('SYSTEM DEVELOPER','Test as Pupil','Open BULIG Quest exactly as a pupil sees it, and answer for real.');
+ echo hm_head(['teacher'=>'TEACHING','admin'=>'CONTENT'][$u['role']]??'SYSTEM DEVELOPER','Test as Pupil','Open BULIG Quest exactly as a pupil sees it, and answer for real. Explore any level and lesson before your class does.');
  echo '<div class="st-two"><section class="card st-testcard"><img src="'.e(friend_img('george','map')).'" alt=""><div><h2>Your test pupil</h2><ul class="st-can"><li class="ok">'.icon('check').'Every level and lesson is open, in any order</li><li class="ok">'.icon('check').'Speak, read with Word Coach, draw, earn XP and badges</li><li class="ok">'.icon('check').'Hidden: no school, class or teacher, never in reports or leaderboards</li></ul>';
  echo '<form method="post" class="st-form st-inline">'.csrf_field().'<input type="hidden" name="action" value="studio_test_start"><label>Test as a pupil in<select name="grade">';for($i=1;$i<=10;$i++)echo '<option value="'.$i.'"'.($i===$g?' selected':'').'>Grade '.$i.($i>=7?' (Junior High)':'').'</option>';
  echo '</select></label><button class="btn primary">'.icon('play').'Start testing</button></form><p class="muted st-small">Levels 4 to 7 have a different module for each grade. Choose the grade to test.</p></div></section>';

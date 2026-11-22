@@ -219,3 +219,5 @@ html.dark .sys-sum.bad{background:#2c2715}html.dark .sys-list small{color:#a9b3a
 .sys-elist code{display:block;font-size:12px;word-break:break-word;white-space:pre-wrap;margin:6px 0 4px;color:inherit;background:none;padding:0}.sys-elist small{color:#6b7266;font-size:12px;word-break:break-all}
 .okline-sys{display:flex;gap:8px;align-items:center;font-weight:700;color:#17652f;margin:4px 0 0}.okline-sys .icon{width:20px;height:20px}
 html.dark .sys-elist li{background:#2c2715;border-color:#5a4a1e}html.dark .sys-elist li.bad{background:#3a1f1d;border-color:#6b2f2a}html.dark .sys-elist li.bad .sys-eh b{color:#ffb4ab}
+/* v221 Test as Pupil for teachers: the three counts stack in the narrow card */
+.st-two .ws-kpis{grid-template-columns:1fr!important;display:grid;gap:8px}.st-two .ws-kpi{min-width:0}

@@ -30,7 +30,7 @@ function privacy_list(array $pts):string{$h='<ul class="wn-list">';foreach($pts 
 
 /** The popup after signing in, or '' when this person already agreed. */
 function privacy_pop(?array $u):string{
- if(!$u||($_GET['page']??'')==='privacy'||privacy_agreed((int)$u['id']))return '';   // the notice page itself is read first, without the popup on top
+ if(!$u||!empty($u['is_tester'])||($_GET['page']??'')==='privacy'||privacy_agreed((int)$u['id']))return '';   // v221 the hidden test pupil (Test as Pupil) is not asked   // the notice page itself is read first, without the popup on top
  if(function_exists('teacher_must_change')&&teacher_must_change($u))return '';
  $kid=$u['role']==='pupil';$page=(string)($_GET['page']??'dashboard');$back=preg_match('~^[a-z_]{1,30}$~',$page)?$page:'dashboard';
  return '<div class="wn-shade pv-shade" data-pv role="dialog" aria-modal="true" aria-labelledby="pv-title"><div class="wn-box pv-box">'

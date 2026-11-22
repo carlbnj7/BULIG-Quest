@@ -19,7 +19,9 @@ function draw_picks():array{static $d=null;if($d===null){$f=__DIR__.'/../databas
 function draw_pick_of(array $a,int $n):?array{$id=function_exists('activity_key_id')?activity_key_id($a):null;return $id?(draw_picks()[$id.'|'.$n]??null):null;}
 /** The pictures of an activity's drawing cards (saved for offline use too). */
 function draw_picks_srcs(array $a):array{$id=function_exists('activity_key_id')?activity_key_id($a):null;if(!$id)return [];$out=[];foreach(draw_picks() as $k=>$c)if(str_starts_with($k,$id.'|'))foreach($c['images']??[] as $im)$out[]=$im['src'];return $out;}
-function l2a_set(array $a):?array{static $c=[];$id=(int)($a['id']??0);if($id&&array_key_exists($id,$c))return $c[$id];$s=l2a_set_raw($a);
+/** Panel revision (dynamic content): the Administrator's changes (app/content_editor.php) are laid over the module's cards. Activities the Administrator added have no module cards. */
+function l2a_set(array $a):?array{if(function_exists('ce_added')&&ce_added($a))return null;$s=l2a_set_base($a);return function_exists('ce_apply_set')?ce_apply_set($a,$s):$s;}
+function l2a_set_base(array $a):?array{static $c=[];$id=(int)($a['id']??0);if($id&&array_key_exists($id,$c))return $c[$id];$s=l2a_set_raw($a);
  /* v206: directions written for the teacher are reworded for the pupil (app/reading_support.php) */
  if($s&&function_exists('pupil_wording')){foreach(['instruction','narration'] as $f)if(isset($s[$f])&&is_string($s[$f]))$s[$f]=pupil_wording($s[$f]);
   foreach($s['cards'] as &$pw){foreach(['text','narration'] as $f)if(isset($pw[$f])&&is_string($pw[$f]))$pw[$f]=pupil_wording($pw[$f]);if(isset($pw['ui']['text']))$pw['ui']['text']=pupil_wording((string)$pw['ui']['text']);}unset($pw);}

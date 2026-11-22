@@ -74,3 +74,6 @@ html:root body.login-page:not(.admin-mode) .login-story .lfx-hills,html:root bod
  .sc-tip{margin:8px 0 0}.sc-cancel{margin-top:4px}
 }
 @media (max-height:680px){.sc-ch{height:64px}.sc-box .sc-pad button{height:40px}.sc-box .muted{display:none}.sc-err+.muted,.sc-box h2+.muted{display:block}}
+/* Settings › Security › Message safety (app/word_filter.php) */
+.wf-card .stack textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.4}.wf-card .ws-formrow{margin-top:10px}.wf-h{font-size:.95rem;margin:14px 0 6px}
+.wf-log{list-style:none;margin:0;padding:0;display:grid;gap:6px}.wf-log li{display:grid;gap:2px;padding:8px 10px;border-radius:10px;background:#f6f8f3;font-size:.86rem}.wf-log small{color:var(--muted,#65786a)}html.dark .wf-log li{background:#1d2d23}

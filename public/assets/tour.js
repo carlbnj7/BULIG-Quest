@@ -20,6 +20,7 @@
  if(page==='lesson')key=$('[data-l1-start]')?'l1-start':$('.l2-app')?'l2':$('.l1-app')?'l1':$('#activity-form')?'activity':($('.completion-card')?'lesson-done':'');
  if(page==='class_demo')key=$('#l1-demo')?'l1-demo':$('#class-demo')?'demo-slide':($('.demo-catalog')?'class_demo':'');
  if(page==='pupil')key='pupil-detail';
+ if(page==='content')key=q.get('activity')?'content_act':q.get('lesson')?'content_lesson':'content';   // v221 Modules and activities
  if(page==='dashboard'&&document.querySelector('.sys-sum'))key='sys_home';   // v217 the System Developer's update check
  if(page==='dashboard'&&document.querySelector('.mon-head'))key=document.querySelector('.mon-badge')?'view_dash':'role_dash';   // v211 role dashboards
  if(page==='messages'&&(q.get('tab')==='chat'||document.querySelector('.ch-shell')||document.querySelector('.mz-shell:not(.mz-sentbox)')))key='chat';
@@ -247,7 +248,7 @@
    [['.tf-list','.class-tabs'],'My pupils','Each pupil with their level and last learning day. “Check in” means no learning in 7 days. Tap a pupil to open their page.'],
    [['.staff-tabbar'],'Your menu on phones','On a phone, your pages are at the bottom, like the pupils have. The gold button in the middle is the page you use most. Tap More for every other page.'],
    ['.nv-find','Search','Type what you need, for example “print” or “password”, then tap the page. Press Enter to open the first one.'],
-   ['.sidebar .nv-g','The menu in groups','MY CLASS: your pupils, adding pupils, the reading check and sections. TEACHING: Class Demo and Class results. PRINT: everything you can print.'],
+   ['.sidebar .nv-g','The menu in groups','MY CLASS: your pupils, adding pupils, the reading check and sections. TEACHING: Test as Pupil and Class results. PRINT: everything you can print.'],
    ['.sidebar nav a[href="?page=rcheck"]','Reading check','Pupils with no starting level take a short reading check the first time they sign in. BULIG Quest places them, and you can change any level.'],
    ['.sidebar nav a[href="?page=print"]','Print centre','Everything you can print, in one place: sign-in tickets, report cards, progress reports, certificates, the class sheet and reading check results.'],
    ['.mobile-menu-toggle','Menu','Tap here to open the menu. It has a Search box at the top. Each page has its own short tour.'],
@@ -266,10 +267,11 @@
    ['.cm-listen','Listen','Each friend reads in a voice, and Jarvis in his robot voice. When a page is done, the next one turns by itself.'],
    ['[data-story-full]','Full screen','Show the story big on the TV or projector. The arrow keys turn the pages.'],
    ['.cm-tools a.cm-ico','Print','Print the whole story, one page per sheet.']],
-  class_demo:[
-   ['.pageheading','Class Demo','Present lessons to the whole class on a TV or projector. Nothing is saved for pupils here.'],
-   [['.demo-catalog .level-card.available'],'Choose a level','Tap "Start class demo". Levels 4 to 7 ask you to choose a grade first: Grade 1 to 6, or Grade 7 to 10 for Junior High.'],
-   [['.dm-off'],'Class Demo without internet','Save the levels you teach on this device. In class they open even with no internet. "Mark as done" waits on the device and is sent when you are back online.']],
+  studio_test:[
+   ['.hm-head','Test as Pupil','Open BULIG Quest exactly as a pupil sees it. Explore any level and lesson before your class does.'],
+   [['.st-testcard select'],'Choose the grade','Levels 4 to 7 have a different module for each grade. Choose the grade you teach.'],
+   [['.st-testcard .btn.primary'],'Start testing','You become a hidden test pupil: every level is open, you can answer, read with Word Coach and earn XP. A yellow TEST MODE bar shows "Back to my account".'],
+   [['button[data-confirm]'],'Reset test pupil','Clear everything the test pupil did, to test again from the start. Nothing here counts in any report.']],
   'l1-demo':[
    ['.l1d-ln','The lesson','The lesson and the part you are on.'],
    ['[data-d-stage]','The slide','Ask the question. Pupils answer out loud. No typing.'],
@@ -326,7 +328,7 @@
    [['.rc-page'],'The report card','Name, LRN, grade and section, school and school year come from BULIG Quest. The ladder and the remarks show each level’s result and date.'],
    [['.rc-tip'],'Logos','Your administrator can upload the Division and school logos in Settings, School info.']],
   guide:[
-   [['form.card'],'Choose a lesson','The full text of each lesson plan. In Class Demo, tap "Lesson plan" for a quick view.'],
+   [['form.card'],'Choose a lesson','The full text of each lesson plan.'],
    [['.source-pages'],'Original pages','Open the matching pages of the official module.'],
    [['a.btn.secondary[href*="download_source"]'],'Download the module','Get the original module file for printing.']],
   'pupil-detail':[
@@ -515,7 +517,8 @@
    [['.sch-card'],'Level schedule','Choose the date each level opens. Pupils who finish early wait for that date, so the class moves together. Fill the dates for me sets one level per week.'],
    ['nav.ws-tabs','Settings sections','Security, school details, announcements and the school year. You see the tabs your role may use.'],
    [['.rc-logoset'],'Report card logos','Upload the Division and school logos. They print at the top of every Reading Progress Report Card.'],
-   [['.ws-g2 section.card:nth-child(2)'],'Sign-in rules','How BULIG Quest protects accounts from wrong passwords.']],
+   [['.ws-g2 section.card:nth-child(2)'],'Sign-in rules','How BULIG Quest protects accounts from wrong passwords.'],
+   [['#message-safety'],'Message safety','Pupils’ bad words in English, Filipino and Bisaya (also giatay, y4wa), links and phone numbers are not sent. Add words to block or allow here, and try a message.']],
   ratings:[
    ['.hm-head','App ratings','How pupils and teachers rate BULIG Quest. Each person counts once: their latest rating.'],
    ['.rt-per','Choose the period','The last 3 months, 12 months or all time.'],
@@ -539,6 +542,28 @@
    [['.mz-sentbox .mz-list'],'Sent messages','Every message you sent, newest first. A green number shows new replies.'],
    [['.mz-sentbox .mz-pane'],'Read status and replies','Open a message to see who read it and to reply. Replies are private between you and each person.'],
    [['.mz-sec'],'Class chats are private','Chats between a teacher and a pupil are private, like Messenger. No administrator can read them.']],
+  studio_test:[
+   ['.hm-head','Test as Pupil','Open BULIG Quest exactly as a pupil sees it. Explore any level and lesson before your class does.'],
+   [['.st-testcard select'],'Choose the grade','Levels 4 to 7 have a different module for each grade. Choose the grade you teach.'],
+   [['.st-testcard .btn.primary'],'Start testing','You become a hidden test pupil: every level is open, you can answer, read with Word Coach and earn XP. A yellow TEST MODE bar shows "Back to my account".'],
+   [['button[data-confirm]'],'Reset test pupil','Clear everything the test pupil did, to test again from the start. Nothing here counts in any report.']],
+  content:[
+   ['.hm-head','Modules and activities','Change what pupils see and answer: words on cards, pictures, choices and right answers. Changes show to pupils right away.'],
+   [['.ce-levels'],'1. Choose a level','Each card shows how many activities the level has, and how many you changed.'],
+   [['.ce-addlevel>summary'],'Add a new level','Make Level 8 and later: name, cover and modules. It stays hidden until you publish it.'],
+   [['#ce-lessons'],'2. Choose a lesson','Levels 4 to 7 ask for a grade first. Level 1 and new levels have "Add a lesson".'],
+   [['#ce-level'],'Hidden or Published','A new level is hidden until you publish it. Test it first with Test as Pupil.']],
+  content_lesson:[
+   [['.ce-crumbs'],'Where you are','Tap a part to go back.'],
+   [['.ce-list'],'The activities','Pre-test, lesson and post-test. Tags show what is Changed, Added or Hidden.'],
+   [['#ce-add'],'Add a new activity','Read aloud, answer a question, multiple choice or type the answer. It goes at the end of the part you choose.']],
+  content_act:[
+   [['.ce-note'],'Good to know','Who changed it last, and how many pupils already answered.'],
+   [['.ce-form .rs-card'],'Activity details','Title, directions, XP and Show to pupils.'],
+   [['.ce-card'],'Each card','Change the words, what BULIG reads aloud, the choices and the pictures (Replace, Remove, Add).'],
+   [['.ce-key'],'Right answer','Choose or type the right answer. BULIG Quest checks pupils with it.'],
+   [['.ce-save'],'Save changes','Pupils see the change the next time they open the activity.'],
+   [['.ce-reset'],'Reset to original','Puts back the module’s own words, pictures and answers.']],
   cleanup:[
    [['.hm-head'],'Data cleanup','Join pupils with two accounts, put away last year’s sections, and clear old records.'],
    [['.cu-grp'],'Pupils with two accounts','Pupils with the same name and grade. BULIG Quest keeps the account with more work. Merge moves the answers, XP and progress, then switches the other account off.'],

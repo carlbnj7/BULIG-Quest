@@ -151,6 +151,7 @@ function chat_class_form(array $u):string{
 function chat_action(string $action):never{
  $u=current_user();if(!$u||!in_array($u['role'],['teacher','pupil'],true))fail('Please sign in again.',403);if(!chat_ready())fail('Chat is not set up yet. Please tell your school administrator.');
  $uid=(int)$u['id'];$body=trim(str_replace(["\r\n","\r"],"\n",(string)($_POST['body']??'')));$ajax=!empty($_POST['ajax']);
+ word_filter_check($u,$body,'chat');   // panel revision: kind words only, no links or phone numbers from pupils
  if(mb_strlen($body)>CHAT_MAX)fail('Please keep a message under '.number_format(CHAT_MAX).' characters.');
  if((int)val('SELECT COUNT(*) FROM chat_messages WHERE author_id=? AND created_at>=NOW()-INTERVAL 1 HOUR',[$uid])>=($u['role']==='teacher'?300:40))fail('You sent many messages in the last hour. Please wait a little.');
  if($action==='chat_class'){if($u['role']!=='teacher')fail('Only teachers can message the class.',403);if($body==='')fail('Write a message first.');

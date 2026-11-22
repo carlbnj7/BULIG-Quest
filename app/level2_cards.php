@@ -25,6 +25,7 @@ function level2_card_set(array $a):?array{
  return level2_card_manifest()[$key]??null;
 }
 function level2_native_images(array $a):?array{
+ if(function_exists('ce_added')&&ce_added($a))return null;   // added by the Administrator: its own pictures
  $l=level2_activity_context($a);if(!$l)return null;
  $set=level2_card_set($a);
  if(in_array((int)$l['level_id'],[4,9,6,7,8],true)){if(!$set)return null;$imgs=[];foreach($set['cards'] as $c)foreach($c['images'] as $im)$imgs[]=$im['src'];return array_values(array_unique($imgs));}

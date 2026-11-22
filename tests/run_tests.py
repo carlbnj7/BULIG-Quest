@@ -354,7 +354,7 @@ def run_pages(acc):
     status, url, _ = t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
     if check('Teacher can sign in', 'dashboard' in url, url):
         uid = acc['pupil1']['uid']
-        for pg in ('dashboard', 'manage', 'accounts', 'progress', 'review', 'sections', 'class_demo', 'notifications', 'cards',
+        for pg in ('dashboard', 'manage', 'accounts', 'progress', 'review', 'sections', 'studio_test', 'notifications', 'cards',
                    'qcheck', 'guide', 'profile', f'pupil&id={uid}', f'report&id={uid}', f'report_card&id={uid}', 'certificates&level=1',
                    'print', 'moved', 'rcheck', 'rcheck_rules', 'rcheck_print', f'pupil&id={uid}&tab=answers', f'pupil&id={uid}&tab=rcheck',
                    f'pupil&id={uid}&tab=badges', f'pupil&id={uid}&tab=account', 'progress&section=0&level=1', 'dashboard&lb_level=2&lb_period=week'):
@@ -443,8 +443,8 @@ def run_pages(acc):
         check('System health and Badges & rewards are gone: old link goes to Print & download, no menu link, no Settings tab',
               'page=print' in url and 'href="?page=health' not in home and 'System health' not in home and 'tab=badges' not in text, url)
         _, url, text = a.req('?page=content')
-        check('The Lesson studio is gone: its old link goes to Admin Home and the menu has no Lesson studio',
-              'page=dashboard' in url and 'Lesson studio' not in text and 'href="?page=content"' not in text, url)
+        check('The old Lesson studio is gone; ?page=content is now Content › Modules and activities (panel revision: dynamic content)',
+              'page=content' in url and 'Lesson studio' not in text and 'Modules and activities' in text and 'href="?page=content"' in text, url)
         _, url, text = a.req('?page=studio_review')
         check('The Content Studio is gone: its review page goes to Home and the menu has no Content review (v217)',
               'page=dashboard' in url and 'Content review' not in text and 'href="?page=studio_review"' not in text, url)
@@ -473,6 +473,7 @@ def run_pages(acc):
         test_bug_reports(a)
     test_messages(acc)
     test_chat(acc)
+    test_content_editor(acc)
     test_certificate(acc)
     test_roles(acc)
     test_bug_workflow(acc)
@@ -827,6 +828,17 @@ def test_chat(acc):
     check('A teacher cannot chat with someone who is not their pupil', t.req('index.php', {'action': 'chat_send', 'csrf': t.token('?page=chat'), 'with': aid, 'body': 'hi'})[0] == 404)
     check('A pupil cannot send to the whole class', p.req('index.php', {'action': 'chat_class', 'csrf': p.token('?page=chat'), 'section': 0, 'body': 'hi all'})[0] == 403)
     check('Empty messages are rejected', t.req('index.php', {'action': 'chat_send', 'csrf': t.token('?page=chat'), 'with': pid, 'body': '  '})[0] == 400)
+    # panel revision (message safety): bad words in English, Filipino and Bisaya, links, phone numbers and accounts are not sent
+    bad = ['yawa ka', 'Y4waaa', 'giatay', 'pisting yawa', 'buanga nimo', 'putang ina', 'add me fb: juan.cruz', 'text me 09171234567']
+    codes = [p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': b})[0] for b in bad]
+    check('Message safety: a pupil’s bad words (also Bisaya forms like giatay, pisting yawa, buanga), accounts and phone numbers are not sent',
+          all(c == 400 for c in codes) and q("SELECT COUNT(*) FROM chat_messages WHERE body IN ('" + "','".join(bad) + "')") == '0', str(codes))
+    check('Message safety: each blocked try is saved in the Activity log', int(q("SELECT COUNT(*) FROM audit_log WHERE action='message_blocked'") or 0) >= len(bad))
+    p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'Maayong buntag, maam! Patay na ang tanom.'})
+    check('Message safety: kind Bisaya words are sent (patay is not read as atay)', q("SELECT COUNT(*) FROM chat_messages WHERE body='Maayong buntag, maam! Patay na ang tanom.'") == '1')
+    a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': 'kalaw-ay', 'wf_allow': ''})
+    check('Message safety: the Division Admin adds a word in Settings and pupils cannot send it', p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'kalaw-ay ka'})[0] == 400)
+    a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': '', 'wf_allow': ''})
     n = int(q(f'SELECT COUNT(*) FROM teacher_pupils t JOIN users u ON u.id=t.pupil_id AND u.active=1 WHERE t.teacher_id={tid}'))
     t.req('index.php', {'action': 'chat_class', 'csrf': t.token('?page=chat&class=1'), 'section': 0, 'body': 'Good morning, class!'})
     check('Message the class sends one message to each pupil in their own chat', q("SELECT COUNT(*) FROM chat_messages WHERE body='Good morning, class!'") == str(n))
@@ -842,6 +854,100 @@ def test_chat(acc):
     check('The administrator cannot open a photo from a teacher–pupil chat', a.req(f'?page=chat_media&id={cm}')[0] == 404)
     os.remove(os.path.join(md, 'chat-test.jpg'))
     check('The administrator cannot send chat messages', a.req('index.php', {'action': 'chat_send', 'csrf': a.token('?page=chat'), 'with': pid, 'body': 'hi'})[0] == 403)
+
+
+def form_fields(page, action):
+    """The fields a browser would send for the form with this hidden action (inputs, checked boxes, textareas, selects)."""
+    m = re.search(r'<form[^>]*>(?:(?!</form>).)*?name="action" value="' + action + r'".*?</form>', page, re.S)
+    if not m:
+        return {}
+    f, out = m.group(0), []
+    for t in re.finditer(r'<input([^>]*)>', f):
+        at = dict(re.findall(r'([a-z_-]+)="([^"]*)"', t.group(1))); typ = at.get('type', 'text')
+        if 'name' not in at or typ == 'file' or (typ in ('checkbox', 'radio') and ' checked' not in t.group(1)):
+            continue
+        out.append((at['name'], html.unescape(at.get('value', 'on' if typ == 'checkbox' else ''))))
+    for t in re.finditer(r'<textarea[^>]*name="([^"]+)"[^>]*>(.*?)</textarea>', f, re.S):
+        out.append((t.group(1), html.unescape(t.group(2))))
+    for t in re.finditer(r'<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>', f, re.S):
+        opts = re.findall(r'<option value="([^"]*)"( selected)?', t.group(2))
+        out.append((t.group(1), html.unescape(next((v for v, sel in opts if sel), opts[0][0] if opts else ''))))
+    return dict(out)
+
+
+def test_content_editor(acc):
+    """Panel revision (Mr. Partos): the system is dynamic. The Division Admin changes a card's words, choices and right
+    answer; the pupil sees it; Reset puts the module back; a new activity is added and answered."""
+    section('Dynamic content: Content › Modules and activities')
+    q = lambda sql: mysql('-N', '-e', sql, db=DB['name']).stdout.strip()
+    a, p, t = Client(), Client(), Client()
+    a.login('admin', acc['admin']['id'], acc['admin']['pw']); a.req('index.php', {'action': 'admin_pin', 'csrf': a.token(), 'pin': acc['admin']['pin']})
+    p.login('pupil', acc['pupil6']['id'], acc['pupil6']['pw']); t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
+    aid = q("SELECT a.id FROM activities a JOIN lessons l ON l.id=a.lesson_id JOIN modules m ON m.id=l.module_id WHERE m.level_id=7 AND m.grade_level=3 AND l.position=1100 AND a.phase='pre' AND a.position=1")
+    if not check('A Level 6 Grade 3 pre-test activity is there to change', aid.isdigit(), aid):
+        return
+    lid = q(f'SELECT lesson_id FROM activities WHERE id={aid}')
+    _, url, page = a.req(f'?page=content&level=7&grade=3')
+    check('The Division Admin opens Modules and activities: levels, grades and lessons', 'ce-levels' in page and 'Grade 3' in page and f'lesson={lid}' in page and not PHP_ERROR.search(page))
+    _, _, page = a.req(f'?page=content&activity={aid}')
+    f = form_fields(page, 'ce_save')
+    check('The activity editor shows each card: words, read-aloud, choices, pictures and the right answer', all(k in f for k in ('t2', 's2', 'ch2', 'ka2')) and 'ce-card' in page, ','.join(sorted(f))[:200])
+    _, _, page = a.req('index.php', dict(f))
+    check('Saving with no change changes nothing', 'Nothing was changed' in page and q(f'SELECT COUNT(*) FROM content_edits WHERE activity_id={aid}') == '0')
+    old_q = f['t2']; choices = f['ch2'].split('\n'); right = int(f['ka2'])
+    new = dict(f, t2='Where did Lino and Father go? (changed)', ch2='\n'.join(c + ' now' if i == right else c for i, c in enumerate(choices)), ka2=str(right))
+    _, _, page = a.req('index.php', new)
+    key = q(f'SELECT answer_key FROM content_edits WHERE activity_id={aid}')
+    check('The admin changes a card’s words, a choice and its right answer', 'Saved.' in page and (choices[right] + ' now') in key, key[:200])
+    _, _, page = p.req(f'?page=lesson&id={lid}&activity={aid}')
+    check('The pupil sees the changed card at once (no new files, no SQL)', '(changed)' in page and (choices[right] + ' now') in page and not PHP_ERROR.search(page))
+    check('A teacher cannot open Modules and activities', t.req('?page=content')[0] == 403)
+    check('A teacher cannot change an activity', t.req('index.php', {'action': 'ce_save', 'csrf': t.token(), 'aid': aid, 'title': 'x'})[0] == 403)
+    _, _, page = a.req(f'?page=content&activity={aid}')
+    _, _, page = a.req('index.php', dict(form_fields(page, 'ce_reset'), sure='1'))
+    _, _, pp = p.req(f'?page=lesson&id={lid}&activity={aid}')
+    check('Reset to original puts the module’s words and answers back', 'Reset.' in page and q(f'SELECT COUNT(*) FROM content_edits WHERE activity_id={aid}') == '0' and '(changed)' not in pp)
+    _, _, page = a.req(f'?page=content&lesson={lid}')
+    add = dict(form_fields(page, 'ce_add'), phase='pre', kind='choice', title='Added check', prompt='What do we use when it rains?', choices='umbrella\nsunglasses\nfan', right='umbrella')
+    _, url, page = a.req('index.php', add)
+    nid = (re.search(r'activity=(\d+)', url) or [None, ''])[1]
+    check('The admin adds a new multiple-choice activity to a lesson', 'Added.' in page and nid.isdigit() and q(f"SELECT COUNT(*) FROM answers an JOIN questions qq ON qq.id=an.question_id WHERE qq.activity_id={nid or 0} AND an.correct=1") == '1', url)
+    if nid.isdigit():
+        pid = acc['pupil6']['uid']   # activities open in order: the earlier ones of this lesson are marked done first
+        q(f"INSERT IGNORE INTO activity_completion(pupil_id,activity_id,response,prompt_snapshot,activity_revision,status,submitted_at) SELECT {pid},id,'test','',1,'completed',NOW() FROM activities WHERE lesson_id={lid} AND id<>{nid} AND published=1")
+        _, _, page = p.req(f'?page=lesson&id={lid}&activity={nid}')
+        check('The pupil sees the new activity with its choices', 'What do we use when it rains?' in page and 'sunglasses' in page and not PHP_ERROR.search(page))
+        tok = (re.search(r'name="csrf" value="([0-9a-f]+)"', page) or [None, ''])[1]
+        p.req('index.php', {'csrf': tok, 'action': 'submit', 'activity_id': nid, 'transcript': '', 'drawing': '', 'response': 'umbrella'})
+        check('BULIG Quest checks the new activity: the right choice scores 1 of 1', q(f'SELECT CONCAT(outcome,":",CAST(score AS UNSIGNED),"/",CAST(max_score AS UNSIGNED)) FROM activity_completion WHERE activity_id={nid}') == 'correct:1/1',
+              q(f'SELECT CONCAT(status,":",IFNULL(outcome,"-"),":",IFNULL(score,"-")) FROM activity_completion WHERE activity_id={nid}'))
+    # a new level: made hidden, a lesson and an activity added, then published (it becomes Level 8)
+    _, _, page = a.req('?page=content')
+    _, url, page = a.req('index.php', dict(form_fields(page, 'ce_level_add'), name='Reading for Information', short_name='Information', modules='one'))
+    nl = (re.search(r'level=(\d+)', url) or [None, ''])[1]
+    check('The admin makes a new level; it starts hidden', nl.isdigit() and q(f'SELECT published FROM bulig_levels WHERE id={nl or 0}') == '0', url)
+    if nl.isdigit():
+        _, _, page = a.req(f'?page=content&level={nl}')
+        _, _, bad = a.req('index.php', dict(form_fields(page, 'ce_level_save'), status='published'))
+        check('An empty level cannot be published', 'at least one activity' in bad and q(f'SELECT published FROM bulig_levels WHERE id={nl}') == '0')
+        _, url, _ = a.req('index.php', dict(form_fields(page, 'ce_lesson_add'), title='Lesson 1', subtitle='Reading signs'))
+        nlid = (re.search(r'lesson=(\d+)', url) or [None, ''])[1]
+        _, _, page = a.req(f'?page=content&lesson={nlid}')
+        a.req('index.php', dict(form_fields(page, 'ce_add'), phase='learn', kind='choice', title='Signs', prompt='What does a STOP sign mean?', choices='stop\ngo', right='stop'))
+        _, _, page = a.req(f'?page=content&level={nl}')
+        _, _, page = a.req('index.php', dict(form_fields(page, 'ce_level_save'), status='published'))
+        check('The admin adds a lesson and an activity, then publishes the level as Level 8', 'Published.' in page and q(f'SELECT published FROM bulig_levels WHERE id={nl}') == '1' and 'Level 8' in page)
+    # Test as Pupil for teachers (it replaced Class Demo)
+    _, url, _ = t.req('?page=class_demo')
+    check('Class Demo is gone for teachers: the old link opens Test as Pupil', 'page=studio_test' in url, url)
+    _, _, page = t.req('?page=studio_test')
+    _, url, page = t.req('index.php', dict(form_fields(page, 'studio_test_start'), grade='1'))
+    check('A teacher starts Test as Pupil: the lessons open as a hidden test pupil with the TEST MODE bar', 'page=lessons' in url and 'TEST MODE' in page and not PHP_ERROR.search(page), url)
+    if nl.isdigit():
+        check('The published new level is on the test pupil’s road map', f'?page=lessons&level={nl}' in html.unescape(page))
+    _, url, page = t.req('index.php', form_fields(page, 'studio_test_back'))
+    check('Back to my account returns the teacher to their own account', 'page=studio_test' in url and 'TEST MODE' not in page and t.req('?page=manage')[0] == 200, url)
+    check('The test pupil is in no class list', q("SELECT COUNT(*) FROM teacher_pupils tp JOIN users u ON u.id=tp.pupil_id WHERE u.role='tester'") == '0')
 
 
 def test_certificate(acc):
@@ -968,14 +1074,14 @@ def test_whats_new(p):
     q(f"DELETE FROM settings WHERE setting_key LIKE 'whatsnew_%\\_{uid}'")
     q(f"DELETE FROM notifications WHERE user_id={uid} AND kind='update'")
     _, _, text = p.req('?page=dashboard')
-    check('The first page after the update shows Bob the Worker’s popup with the new things', 'data-wn' in text and 'there’s a new update' in text.lower() and 'bob-blueprint' in text and 'junior high is here' in text.lower())
+    check('The first page after the update shows Bob the Worker’s popup with the new things', 'data-wn' in text and 'there’s a new update' in text.lower() and 'bob-blueprint' in text and 'kind words only' in text.lower())
     _, _, text = p.req('?page=dashboard')
     check('The popup comes only once', 'data-wn' not in text)
     check('A copy of the update is on the bell', q(f"SELECT COUNT(*) FROM notifications WHERE user_id={uid} AND kind='update'") == '1')
     _, _, text = p.req('?page=dashboard&whatsnew=1')
     check('The bell link opens the popup again', 'data-wn' in text)
     _, _, text = Client().req('?page=login&role=pupil')
-    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v216"' in text and 'bulig quest has a new update!' in text.lower() and ' hidden ' in text)
+    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v221"' in text and 'bulig quest has a new update!' in text.lower() and ' hidden ' in text)
 
 
 def test_notifications(p):

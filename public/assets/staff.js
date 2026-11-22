@@ -33,8 +33,8 @@
  const show=()=>{
   const box=document.createElement('div');box.className='kai-tip';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','kai-tip-h');
   box.innerHTML='<div class="kai-tip-card"><img class="kai-tip-kai" alt="" src=""><span class="kai-tip-name">Kai the Messenger</span><h2 id="kai-tip-h"></h2>'
-   +'<p>BULIG works best on a <b>laptop or computer</b>. The bigger screen makes reports, printing, Class Demo and adding pupils much easier.</p>'
-   +'<ul><li>Use a laptop or computer for reports, printing and Class Demo</li><li>Your phone is fine for quick checks and notifications</li></ul>'
+   +'<p>BULIG works best on a <b>laptop or computer</b>. The bigger screen makes reports, printing, Test as Pupil and adding pupils much easier.</p>'
+   +'<ul><li>Use a laptop or computer for reports, printing and Test as Pupil</li><li>Your phone is fine for quick checks and notifications</li></ul>'
    +'<button type="button" class="btn primary kai-tip-ok">Okay, got it</button></div>';
   box.querySelector('img').src=t.dataset.img;box.querySelector('h2').textContent=t.dataset.hi||'Hi!';
   document.body.appendChild(box);document.documentElement.classList.add('kai-tip-open');

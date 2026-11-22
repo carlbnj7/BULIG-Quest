@@ -198,6 +198,7 @@ function message_reply_action():never{
  $mid=(int)($_POST['message_id']??0);$body=trim(str_replace(["\r\n","\r"],"\n",(string)($_POST['body']??'')));$ajax=!empty($_POST['ajax']);
  $hasMedia=media_ready()&&(!empty($_FILES['photo']['tmp_name'])||!empty($_FILES['voice']['tmp_name']));   // v209 a photo or a voice message
  if(($body===''&&!$hasMedia)||mb_strlen($body)>2000)fail('Write a reply (up to 2,000 characters).');
+ word_filter_check($u,$body,'reply');   // panel revision: kind words only, no links or phone numbers from pupils
  $m=one('SELECT * FROM admin_messages WHERE id=?',[$mid]);if(!$m)fail('Message not found.',404);
  if($admin){if((int)$m['sender_id']!==(int)$u['id'])fail('Message not found.',404);$with=(int)($_POST['with']??0);}else $with=(int)$u['id'];
  if(!one('SELECT 1 FROM message_recipients WHERE message_id=? AND user_id=?',[$mid,$with]))fail('Message not found.',404);

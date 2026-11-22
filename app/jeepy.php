@@ -28,8 +28,8 @@ function jeepy_journey(int $pid):string{
   $items[]=['id'=>$id,'c'=>$sl?level_cover($id):'assets/images/covers/level-'.$id.'.webp','title'=>$sl?(string)$sl['name']:(stripos((string)$l['title'],'Level')!==false?(JEEPY_LEVEL_NAMES[$id]??''):(string)$l['title']),'d'=>(int)$c['done'],'all'=>$n,'n'=>str_replace('Level ','',level_label($id)),'t'=>$sl?(string)$sl['short_name']:(JEEPY_LEVEL_NAMES[$id]??''),'s'=>$st,'p'=>$n?(int)round(100*(int)$c['done']/$n):0,
    'h'=>$available?'?page=lessons&level='.$id.'#level'.$id.'-path':'','x'=>$next&&$id===$nextLevel?(string)($next['subtitle']?:$next['title']):''];
  }
- /* v216 Level 8 is not on the road yet: it waits after the bridge (still being built) */
- $items=array_values(array_filter($items,fn($x)=>!($x['n']==='8'&&!in_array($x['id'],LEVEL_ORDER,true))));$done=count(array_filter($items,fn($x)=>in_array($x['s'],['done','skip'],true)));
+ /* v216 a new level that is not published waits after the bridge (still being built); v221 a published one is a stop on the road */
+ $items=array_values(array_filter($items,fn($x)=>in_array($x['id'],LEVEL_ORDER,true)||level_published((int)$x['id'])));$done=count(array_filter($items,fn($x)=>in_array($x['s'],['done','skip'],true)));
  if(!$items)return '';
  $cur=null;foreach($items as $it)if($it['s']==='cur')$cur=$it;
  $first=explode(' ',trim((string)current_user()['name']))[0];
@@ -44,6 +44,6 @@ function jeepy_journey(int $pid):string{
  return '<section class="card jy-card" aria-label="My reading journey"><div class="jy-head"><div><span class="eyebrow">MY BULIG QUEST JOURNEY</span><h2>'.e($first).'’s road map</h2></div>'
   .'<div class="jy-side"><div class="jy-links"><a class="btn secondary off-pagelink" href="?page=board">'.icon('ladder').'My reading board</a><a class="btn secondary off-pagelink" href="?page=offline">'.icon('download').'Offline lessons</a></div>'
   .'<div class="jy-prog"><b>'.$done.' of '.count($items).' levels done</b><progress max="'.count($items).'" value="'.$done.'" aria-label="Levels done"></progress></div></div></div>'
-  .'<div class="jy-map" data-jy-map="'.e(json_encode(['items'=>$items,'jy'=>jeepy_rides(),'cd'=>function_exists('castle_open')&&castle_open($pid)?1:0,'l8'=>1,'l8n'=>'Level '.(8+count(array_filter($items,fn($x)=>$x['id']>9&&!in_array($x['id'],LEVEL_ORDER,true))))])).'">'.(function_exists('castle_art')?'<template class="jy-castle">'.castle_art('jy').'</template>':'').'</div>'
+  .'<div class="jy-map" data-jy-map="'.e(json_encode(['items'=>$items,'jy'=>jeepy_rides(),'cd'=>function_exists('castle_open')&&castle_open($pid)?1:0,'l8'=>1,'l8n'=>'Level '.(8+count(array_filter($items,fn($x)=>!in_array($x['id'],LEVEL_ORDER,true))))])).'">'.(function_exists('castle_art')?'<template class="jy-castle">'.castle_art('jy').'</template>':'').'</div>'
   .'<ol class="jy-list">'.implode('',array_map(fn($it)=>'<li class="jy-'.$it['s'].'">'.($it['h']?'<a href="'.e($it['h']).'">':'<span>').'Level '.e($it['n']).' · '.e($it['t']).($it['h']?'</a>':'</span>').'</li>',$items)).'</ol>'.$bar.'</section>';
 }

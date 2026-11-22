@@ -3,43 +3,9 @@
    BULIG is updated: a construction sign with Bob and the new things for their role. Closing it keeps a copy on the
    bell (Notifications), and ?whatsnew=1 opens it again. Seen is kept in settings (whatsnew_<update>_<id>), no SQL.
    For a new update: change WHATS_NEW_ID and the lists below. */
-const WHATS_NEW_ID='v216';
-/* v216: the earlier update (v214) stays in the popup, under "Earlier update" */
+const WHATS_NEW_ID='v221';
+/* v221: the earlier update (v216) stays in the popup, under "Earlier update" */
 const WHATS_NEW_PREV=[
- /* shown before signing in too (on the login page, after the opening screen), once on each device */
- 'guest'=>[
-  ['star','Victory!','Get 2 or 3 stars on an activity for a Victory celebration. Below that, try again!'],
-  ['star','A new look: BULIG Quest','BULIG Quest has a new logo and a new tagline: Read, Play, Grow.'],
-  ['school','BULIG Quest is now in Junior High','Grades 7 to 10 can now use BULIG Quest: Levels 4, 5, 6 and 7, each with its own Junior High module.'],
-  ['book','New pictures, every answer checked','The Junior High stories have new pictures, and every question has an answer key.'],
-  ['star','More levels are coming','Look at the road map: Levels 9 to 14 are on the way.'],
- ],
- 'pupil'=>[
-  ['star','Victory!','Get 2 or 3 stars on an activity and you win a Victory! 0 or 1 star means try again.'],
-  ['star','A new look: BULIG Quest','BULIG Quest has a new logo and a new tagline: Read, Play, Grow.'],
-  ['school','Junior High is here','Grades 7 to 10 now have their own lessons: fluency, listening and vocabulary, reading comprehension and love for reading.'],
-  ['book','New pages before each test','A Pre-Assessment page before every pre-test, and a Post-Assessment page before every post-test.'],
-  ['star','More levels are coming','Look past Level 8 on your road map: Levels 9 to 14 are on the way!'],
- ],
- 'teacher'=>[
-  ['star','Fairer leaderboard','The Top 10 now ranks by score and activities finished, so a few lucky activities cannot take first place.'],
-  ['check','Victory and Try again','Pupils see a Victory popup at 2 or 3 stars (80%), and Try again below that.'],
-  ['star','A new look: BULIG Quest','BULIG Quest has a new logo and a new tagline: Read, Play, Grow.'],
-  ['school','Junior High is here','Make Grade 7 to 10 sections: choose Elementary or Junior High School, then the grade.'],
-  ['book','Levels 4 to 7 for Junior High','Each Junior High module is in BULIG Quest with pictures, and every tap question is checked with an answer key.'],
-  ['check','Class demo for every grade','The class demo shows each level’s lessons for the grade you choose, Grade 1 to Grade 10.'],
-  ['comic','Announcements board','The administrator’s announcements are now pinned on a bulletin board.'],
- ],
- 'admin'=>[
-  ['star','Victory and a fairer leaderboard','Pupils see a Victory or Try again popup after each activity, and the Top 10 ranks by score and activities finished.'],
-  ['star','A new look: BULIG Quest','BULIG Quest has a new logo and a new tagline: Read, Play, Grow.'],
-  ['school','Elementary and Junior High','BULIG Quest finds each school’s type from its School ID or name: Elementary, Junior High or Integrated. You can change it.'],
-  ['book','Junior High modules','Levels 4, 5, 6 and 7 for Grades 7 to 10, with answer keys and pictures. Import the update SQL first.'],
-  ['comic','Bulletin board','Your announcements are pinned on a bulletin board for everyone in your area: Division, town, district or school.'],
-  ['star','More levels are coming','The road map now shows Levels 9 to 14 ahead.'],
- ],
-];
-const WHATS_NEW=[
  'guest'=>[
   ['star','Star Jars','Every star you earn goes in a Star Jar. Each level has one, and the Big Star Jar holds them all.'],
   ['check','Play again','Got 1 or 2 stars? Play the activity again for 3 stars and more XP. Your best score is kept.'],
@@ -80,12 +46,33 @@ const WHATS_NEW=[
   ['shield','System Developer','The Content Developer is now the System Developer: Home shows which files did not upload and which SQL is missing, and runs the missing SQL.'],
  ],
 ];
+const WHATS_NEW=[
+ 'guest'=>[
+  ['book','Lessons that grow','The Division Admin can now update the lessons and add new levels, so BULIG Quest keeps growing with the modules.'],
+  ['shield','Kind words only','Messages are checked before they are sent: no bad words in English, Filipino or Bisaya, no links and no phone numbers.'],
+ ],
+ 'pupil'=>[
+  ['shield','Kind words only','Your messages are checked before they are sent. Use kind words, and keep your phone number and accounts safe. Bad words in English, Filipino and Bisaya are not sent.'],
+  ['book','Lessons that grow','Your lessons can now be updated by the Division, and new levels can join your road map after Level 7.'],
+ ],
+ 'teacher'=>[
+  ['play','Test as Pupil','Class Demo is now Test as Pupil (Teaching menu). Open BULIG Quest as a hidden test pupil: every level open, answer for real, nothing counts in any report. Tap Back to my account when done.'],
+  ['shield','Message safety','Pupils’ messages are checked: bad words in English, Filipino and Bisaya (also giatay, y4wa), links, phone numbers and accounts are not sent.'],
+  ['book','Lessons can change','The Division Admin can fix a card’s words, pictures and right answers. Answer reviews and class results use the right answers saved there.'],
+ ],
+ 'admin'=>[
+  ['book','Modules and activities','Menu › CONTENT: change the words on each card, the pictures, the choices and the right answers. Add new activities. Reset to original anytime. Import 051_content_edits.sql first.'],
+  ['star','New levels','Add Level 8 and later: name, cover, lessons and activities. It stays hidden until you publish it; then it is on every pupil’s road map.'],
+  ['play','Test as Pupil','Open BULIG Quest as a hidden test pupil to check your changes before pupils do. Teachers have it too (it replaced Class Demo).'],
+  ['shield','Message safety','Settings › Security: pupils’ bad words in English, Filipino and Bisaya are blocked. Add words to block or allow, and try a message.'],
+ ],
+];
 function wn_key(int $uid):string{return 'whatsnew_'.WHATS_NEW_ID.'_'.$uid;}
 function wn_seen(int $uid):bool{try{return (bool)val('SELECT 1 FROM settings WHERE setting_key=?',[wn_key($uid)]);}catch(Throwable $e){return true;}}
 function wn_icon(string $k):string{
  $d=['school'=>'<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5"/>','user'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','swap'=>'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>','print'=>'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>','key'=>'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3"/>','jeep'=>'<rect x="3" y="6" width="18" height="10" rx="2"/><path d="M3 11h18M8 6V4h8v2"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/>','ladder'=>'<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>','match'=>'<circle cx="5" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7c6 0 4 10 10 10"/>',
   'edit'=>'<path d="M4 20h4L19 9l-4-4L4 16z"/>','comic'=>'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v8"/>','book'=>'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
-  'check'=>'<path d="M5 12l4 4 10-10"/>','shield'=>'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>','mic'=>'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','search'=>'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','alert'=>'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>','phone'=>'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>','star'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>'][$k]??'';
+  'check'=>'<path d="M5 12l4 4 10-10"/>','play'=>'<path d="M7 4v16l13-8z"/>','shield'=>'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>','mic'=>'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','search'=>'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','alert'=>'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>','phone'=>'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>','star'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>'][$k]??'';
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$d.'</svg>';
 }
 /** The popup, or '' when this account has seen it (or another first-time screen is showing). */
