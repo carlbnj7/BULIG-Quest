@@ -108,7 +108,7 @@ function chat_box(array $u,array $o):string{
  $m=function_exists('media_ready')&&media_ready();
  $h.='<form method="post" class="mc-send mz-send">'.csrf_field().'<input type="hidden" name="action" value="chat_send"><input type="hidden" name="with" value="'.(int)$o['id'].'">'
   .($m?'<div class="mc-chip" data-mc-chip hidden><img alt="" data-mc-thumb><small data-mc-what>1 photo ready to send</small><button type="button" class="mc-ic" data-mc-clear aria-label="Remove">'.icon('close').'</button></div><button type="button" class="mc-ic" data-mc-photo aria-label="Send a photo">'.icon('image').'</button><input type="file" accept="image/*" data-mc-file hidden><button type="button" class="mc-ic" data-mc-mic aria-label="Record a voice message">'.icon('mic').'</button><div class="mc-rec" data-mc-rec hidden><span class="mc-dot"></span><b data-mc-time>0:00</b><span class="mc-recl">Recording…</span><button type="button" class="mc-ic" data-mc-cancel aria-label="Cancel recording">'.icon('trash').'</button></div>':'')
-  .'<label class="sr-only" for="mc-body">Write a message</label><textarea id="mc-body" name="body" rows="1" maxlength="'.CHAT_MAX.'" required placeholder="Message…"></textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';
+  .'<label class="sr-only" for="mc-body">Write a message</label><textarea id="mc-body" name="body" rows="1" maxlength="'.CHAT_MAX.'" required placeholder="Message…">'.e(word_filter_draft()).'</textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';
  return $h.'</div>';
 }
 
@@ -134,7 +134,7 @@ function chat_school_box(array $u):string{
  if($msgs&&function_exists('replies_ready')&&replies_ready()){$m=function_exists('media_ready')&&media_ready();
   $h.='<form method="post" class="mc-send mz-send">'.csrf_field().'<input type="hidden" name="action" value="message_reply"><input type="hidden" name="message_id" value="'.(int)$msgs[0]['id'].'">'
    .($m?'<div class="mc-chip" data-mc-chip hidden><img alt="" data-mc-thumb><small data-mc-what>1 photo ready to send</small><button type="button" class="mc-ic" data-mc-clear aria-label="Remove">'.icon('close').'</button></div><button type="button" class="mc-ic" data-mc-photo aria-label="Send a photo">'.icon('image').'</button><input type="file" accept="image/*" data-mc-file hidden><button type="button" class="mc-ic" data-mc-mic aria-label="Record a voice message">'.icon('mic').'</button><div class="mc-rec" data-mc-rec hidden><span class="mc-dot"></span><b data-mc-time>0:00</b><span class="mc-recl">Recording…</span><button type="button" class="mc-ic" data-mc-cancel aria-label="Cancel recording">'.icon('trash').'</button></div>':'')
-   .'<label class="sr-only" for="mc-body">Write a reply</label><textarea id="mc-body" name="body" rows="1" maxlength="2000" required placeholder="Message…"></textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';}
+   .'<label class="sr-only" for="mc-body">Write a reply</label><textarea id="mc-body" name="body" rows="1" maxlength="2000" required placeholder="Message…">'.e(word_filter_draft()).'</textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';}
  elseif(!$msgs)$h.='<p class="mz-ro">'.icon('info').'You can reply after your school sends you a message.</p>';
  return $h.'</div>';
 }

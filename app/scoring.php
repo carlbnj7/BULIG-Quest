@@ -159,7 +159,7 @@ function key_check_card(array $a,int $n,string $g):array{
 function key_score(array $a,string $response):?array{
  if(!isset($a['lesson_id']))$a=one('SELECT * FROM activities WHERE id=?',[(int)$a['id']])??$a;
  $lv=isset($a['lesson_id'])?lesson_level((int)$a['lesson_id']):0;$key=activity_key($a)??[];
- $set=in_array($lv,[2,3,4,9,6,7,8],true)?l2a_set($a):null;
+ $set=ce_card_activity_safe($a,$lv)?l2a_set($a):null;
  if(!$set){if(!$key)return in_array($a['response_mode']??'answer',['none','perform','drawing'],true)?null:['right'=>key_answered(trim($response))?1:0,'total'=>1,'cards'=>[]];$set=['cards'=>[]];}
  $got=card_answers($response);$right=0;$total=0;$cards=[];
  $ask=[];foreach($set['cards'] as $i=>$cd){$ui=$cd['ui']['answer']??[];if(array_diff($ui,['look','read'])||(in_array('read',$ui,true)&&key_answered(trim((string)($got[$i+1]??'')))))$ask[]=$i+1;}   // v185: a story read with the Reading Coach counts once it is read (older answers keep their score)
@@ -246,7 +246,7 @@ function key_perfect_ids(int $tid,int $pupil=0):array{
 /** True when the activity is a card activity with an answer key, so BULIG can show a score. */
 function ac_keyed(array $a):bool{static $c=[];$id=(int)$a['id'];if(isset($c[$id]))return $c[$id];
  if(!isset($a['lesson_id'],$a['title'],$a['prompt']))$a=one('SELECT * FROM activities WHERE id=?',[$id])??$a;
- return $c[$id]=isset($a['lesson_id'])&&in_array(lesson_level((int)$a['lesson_id']),[2,3,4,9,6,7,8],true)&&activity_key($a)&&l2a_set($a);}
+ return $c[$id]=isset($a['lesson_id'])&&ce_card_activity_safe($a,lesson_level((int)$a['lesson_id']))&&activity_key($a)&&l2a_set($a);}
 /** What the pupil missed, in words a child can read: [[number, what, the right answer, 'goes with'|'is'], ...]. */
 function ac_misses(array $a,array $s):array{
  $set=l2a_set($a);$key=activity_key($a)??[];if(!$set)return [];$bc=l2a_blank_counts($a,$set,lesson_level((int)$a['lesson_id']));$out=[];

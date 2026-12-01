@@ -4,7 +4,7 @@ function rv_ready():bool{static $ok;if($ok===null){try{$ok=(bool)one("SHOW TABLE
 function rv_latest(int $cid):?array{return rv_ready()?one('SELECT * FROM reading_verifications WHERE completion_id=? ORDER BY id DESC LIMIT 1',[$cid]):null;}
 function rv_reading_texts(array $a):array{
  $out=[];$text=trim((string)($a['expected_text']??''));if($text!=='')$out[0]=$text;
- if(in_array(lesson_level((int)$a['lesson_id']),[2,3,4,9,6,7,8],true)&&($set=l2a_set($a))){
+ if(ce_card_activity_safe($a,lesson_level((int)$a['lesson_id']))&&($set=l2a_set($a))){
   foreach($set['cards'] as $i=>$c){$k=$c['ui']['answer']??[];$text=in_array('read',$k,true)?trim((string)($c['ui']['wct']??'')):'';
    if($text===''&&in_array('say',$k,true))$text=wc_card_text($c,(string)($set['instruction']??''));if($text!=='')$out[$i+1]=$text;
   }
@@ -97,6 +97,7 @@ function rv_view(array $u):void{
  echo '<div class="pagehead"><div><span class="eyebrow">TEACHING</span><h1>Reading verification</h1><p>Listen to each read-aloud recording and decide if it is the pupil’s own reading. Scores and XP are given right away. Rejecting takes back only that activity’s XP and asks the pupil to read it again.</p></div></div>';
  if(!rv_ready()){echo '<section class="card"><p>Import 035_reading_verification.sql to enable recording reviews.</p></section>';return;}
  echo rv_wait_card_safe($u);
+ if(function_exists('cpv_settings_card')){cpv_cleanup();echo cpv_settings_card($u);}   // video at checkpoints
  $state=(string)($_GET['show']??'pending');if(!in_array($state,['pending','missing','verified','rejected','superseded'],true))$state='pending';
  /* v202: tabs with counts, one tidy card for each attempt, the decision in its own footer. */
  $counts=[];foreach(rows('SELECT r.state,COUNT(*) n FROM reading_verifications r JOIN teacher_pupils t ON t.pupil_id=r.pupil_id WHERE t.teacher_id=? GROUP BY r.state',[$u['id']]) as $c)$counts[$c['state']]=(int)$c['n'];
@@ -126,8 +127,9 @@ function rv_view(array $u):void{
   foreach($paths as $n=>$path){$text=trim((string)($ref['readings'][(int)$n]??''));$label=(int)$n?'Card '.(int)$n:'Activity reading';
    echo '<div class="rv-recording"><div class="rv-reference"><span class="eyebrow">'.e($label).'</span><h3>'.($text!==''?'Words to read':'Activity instructions').'</h3><div class="rv-passage" tabindex="0" role="region" aria-label="'.e($label).' reading reference">'.nl2br(e($text!==''?$text:$ref['instructions'])).'</div>'.(!$ref['historic']?'<small class="muted">Current activity text. This older recording has no saved copy of the text.</small>':'').'</div><div class="rv-player"><h3>'.icon('mic').'Listen to the pupil</h3><p>Follow the words as you listen.</p><audio controls preload="none" aria-label="'.e($label).' recording" src="?page=reading_audio&amp;id='.(int)$r['id'].'&amp;n='.(int)$n.'"></audio></div></div>';
   }
-  if(!$paths)echo '<p class="rv-noaudio">'.icon('alert').'No recording was saved for this attempt.</p>';
-  elseif($batch)echo '<label class="rv-pick"><input type="checkbox" name="ids[]" value="'.(int)$r['id'].'" form="rv-batch" data-rv-pick disabled><span data-rv-hint>Play the recording first, then tick to include it in Verify selected readings</span></label>';
+  if(function_exists('cpv_player'))echo cpv_player((int)$r['completion_id']);
+  if(!$paths&&!(function_exists('cpv_for')&&cpv_for((int)$r['completion_id'])))echo '<p class="rv-noaudio">'.icon('alert').'No recording was saved for this attempt.</p>';
+  if(($paths||(function_exists('cpv_for')&&cpv_for((int)$r['completion_id'])))&&$batch)echo '<label class="rv-pick"><input type="checkbox" name="ids[]" value="'.(int)$r['id'].'" form="rv-batch" data-rv-pick disabled><span data-rv-hint>Play the recording first, then tick to include it in Verify selected readings</span></label>';
   echo '<details class="rv-more"><summary>Activity instructions and pupil answer</summary><p class="preserve">'.e($ref['instructions']).'</p><p class="preserve">'.e($r['response_snapshot']).'</p></details>';
   if($state==='missing')echo '<p class="rv-note">No complete audio evidence. This does not prove misconduct. Arrange a rereading or a supervised check.</p>';
   if(in_array($state,['pending','missing'],true))echo '<form method="post" class="rv-decide">'.csrf_field().'<input type="hidden" name="action" value="reading_decision"><input type="hidden" name="attempt_id" value="'.(int)$r['id'].'"><label><span>Reason or note <small>(needed when you reject)</small></span><textarea name="reason" rows="2" maxlength="3000"></textarea></label><div class="buttonrow">'.($state==='pending'?'<button class="btn primary" name="decision" value="verify">'.icon('check').'Verify reading</button>':'').'<button class="btn secondary" name="decision" value="reject" data-confirm="Reject this attempt, reverse its earned activity XP once, and require a new recording?">Reject and request rereading</button></div></form>';

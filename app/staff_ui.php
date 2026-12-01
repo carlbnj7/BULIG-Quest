@@ -8,8 +8,22 @@
    Old page links keep working; the pages themselves did not change. */
 
 /** The menu of each role: [page, icon, label, extra] or ['g', group word] or ['hr']. */
+/* v223 Panel demo: things that are not in the manuscript are hidden, not removed. Their pages and data stay,
+   and their links still work. What each name hides:
+     org          Organization (Administrator menu), the "Accounts you manage" card on the Administrator Home,
+                  and the Division Admin words at the top of the Administrator Home
+     admin_passes the Admin Passes card in Print & download
+     bugs         Bug reports (Administrator menu)
+     bug_report   My bug reports (Teacher and Pupil menus), "Something is not working" in the pupil's I need help popup
+     week_plan    Week plan (Teacher menu)
+     groups       Reading groups (Teacher menu)
+     growth       Reading growth (Teacher menu)
+     errors       the Recent errors card on the Administrator Home (the System Developer still sees it on the Update check)
+   To bring one back, delete its name from the list. To bring all back, make it [] . Then upload this file. */
+const DEMO_HIDDEN_PAGES=['org','admin_passes','bugs','bug_report','week_plan','groups','growth','errors'];
+function demo_hidden(string $page):bool{return in_array($page,DEMO_HIDDEN_PAGES,true);}
 function staff_nav_list(array $u):array{
- $l=staff_nav_list_all($u);
+ $l=array_values(array_filter(staff_nav_list_all($u),fn($x)=>!demo_hidden((string)$x[0])));   // v223 panel demo
  /* v211 the system pages (bug reports, activity log, data cleanup) belong to the Division Admin only */
  if(($u['role']??'')==='admin'&&($u['active_role']??'central_admin')!=='central_admin')$l=array_values(array_filter($l,fn($x)=>!in_array($x[0],['bugs','activity_log','cleanup','content'],true)&&$x!==['g','CONTENT']));
  if(($u['role']??'')==='admin'&&function_exists('rbac_can'))$l=array_values(array_filter($l,fn($x)=>!(in_array($x[0],ROLE_CAP_PAGES['teachers'],true)&&!rbac_can('teachers'))));
@@ -17,7 +31,7 @@ function staff_nav_list(array $u):array{
 }
 function staff_nav_list_all(array $u):array{
  if($u['role']==='pupil')return [['dashboard','home','Overview'],['g','LEARN'],['lessons','book','My lessons'],['board','ladder','My reading board'],['practice','sound','My practice words'],['story','comic','Story time'],['g','MY PROGRESS'],['calendar','cal','My calendar'],['achievements','star','My achievements'],['g','ABOUT ME'],['bug_report','alert','My bug reports'],['messages','comic','Messages',['count'=>(function_exists('messages_unread')?messages_unread($u):0)+(function_exists('chat_unread')?chat_unread($u):0)]],['notifications','bell','Notifications',staff_notif_badge($u)],['profile','user','My profile'],['settings','settings','Settings']];
- if($u['role']==='studio')return [['dashboard','home','Update check'],['g','SYSTEM DEVELOPER'],['studio_test','play','Test as Pupil'],['hr'],['notifications','bell','Notifications',staff_notif_badge($u)],['profile','user','My profile']];   // v215
+ if($u['role']==='studio')return [['dashboard','home','Update check'],['g','SYSTEM DEVELOPER'],['studio_test','play','Test as Pupil'],['g','CONTENT'],['content','book','Modules and activities'],['hr'],['notifications','bell','Notifications',staff_notif_badge($u)],['profile','user','My profile']];   // v215
  if($u['role']==='teacher'){$tid=(int)$u['id'];$rc=function_exists('rc_todo_count')?rc_todo_count($tid):0;
   return [['dashboard','home','Home'],['g','MY CLASS'],['manage','people','My pupils'],['leaderboard','star','Leaderboard'],['accounts','useredit','Add pupils'],['rcheck','ladder','Reading check',$rc?['count'=>$rc]:(staff_seen($tid,'rcheck')?[]:['tag'=>'NEW'])],['sections','school','Sections'],['groups','people','Reading groups'],
    ['g','TEACHING'],['week_plan','cal','Week plan'],['reading_reviews','mic','Verify readings',['count'=>rv_count($tid)]],['studio_test','play','Test as Pupil'],['story','comic','Story time'],['qcheck','chart','Class results'],['growth','ladder','Reading growth'],['g','PRINT'],['print','print','Print centre'],['hr'],['bug_report','alert','My bug reports'],['messages','comic','Messages',['count'=>(function_exists('messages_unread')?messages_unread($u):0)+(function_exists('chat_unread')?chat_unread($u):0)]],['notifications','bell','Notifications',staff_notif_badge($u)],['profile','user','My profile']];}
@@ -51,7 +65,7 @@ function staff_mark_seen(int $uid,string $what):void{q('INSERT INTO settings(set
 
 /** "Find a page": every page and common task, searched in the browser (assets/staff.js). */
 function staff_find_list(string $role):array{
- if($role==='studio')return [['Update check','Files and SQL on the server','?page=dashboard','home'],['Run missing SQL','Update check › Database','?page=dashboard#sys-sql','db'],['Test as Pupil','Answer every level as a hidden test pupil','?page=studio_test','play'],['Reset test pupil','Test as Pupil › Reset','?page=studio_test','replay'],['Notifications','Messages for you','?page=notifications','bell'],['My profile and password','Photo, dark mode, password','?page=profile','user']];
+ if($role==='studio')return [['Update check','Files and SQL on the server','?page=dashboard','home'],['Run missing SQL','Update check › Database','?page=dashboard#sys-sql','db'],['Test as Pupil','Answer every level as a hidden test pupil','?page=studio_test','play'],['Reset test pupil','Test as Pupil › Reset','?page=studio_test','replay'],['Modules and activities','Change cards, add card activities, import a level package','?page=content','book'],['Notifications','Messages for you','?page=notifications','bell'],['My profile and password','Photo, dark mode, password','?page=profile','user']];
  if($role==='teacher')return [
   ['Home','Things that need you, quick tasks','?page=dashboard','home'],['My pupils','Pupil list: open, edit, tick many','?page=manage','people'],['Add a pupil','Add pupils › One pupil','?page=accounts','useredit'],['Add a whole class','Add pupils › A whole class (Excel list, SF1)','?page=accounts&mode=class','excel'],
   ['Reading check','Starting levels from the reading check','?page=rcheck','ladder'],['Readers who need help','Home › Readers who need help (low Word Coach scores)','?page=dashboard#rs-readers','mic'],['Class reading challenge','Home › Class reading challenge · weekly goal','?page=dashboard#rs-challenge','flag'],['Work waiting to upload','Home › answers still on a pupil’s phone','?page=dashboard#tf-todo','download'],['How BULIG Quest decides the starting level','Reading check › How BULIG Quest decides','?page=rcheck_rules','info'],['Sections','Add or rename a section','?page=sections','school'],
@@ -73,6 +87,7 @@ function staff_find_box(string $role):string{
  if(!empty($cu['view_only'])){$ok=['dashboard','org','reports','directory','messages','notifications','profile','school'];$list=array_values(array_filter($list,fn($x)=>preg_match('~page=([a-z_]+)~',$x[2],$m)&&in_array($m[1],$ok,true)));}   // v210 viewers only see viewing pages
  elseif(($cu['active_role']??'central_admin')!=='central_admin')$list=array_values(array_filter($list,fn($x)=>!preg_match('~page=(cleanup|activity_log|content)\b|pc-backup~',$x[2])));
  if(function_exists('rbac_can')&&($cu['role']??'')==='admin')$list=array_values(array_filter($list,fn($x)=>!((!rbac_can('teachers')&&preg_match('~page=(teacher_cards|teacher_import|add_teachers|moved)\b~',$x[2]))||(!rbac_can('year')&&preg_match('~tab=(year|schedule)\b~',$x[2]))||(!rbac_can('announce')&&preg_match('~tab=announcements\b~',$x[2]))||(!rbac_can('school_info')&&preg_match('~tab=school\b~',$x[2])))));   // v211 role limits
+ $list=array_values(array_filter($list,fn($x)=>!(preg_match('~page=([a-z_]+)~',$x[2],$m)&&demo_hidden($m[1]))));   // v223 panel demo
  $items=array_map(fn($x)=>[$x[0],$x[1],$x[2],icon($x[3])],$list);
  return '<div class="nv-find" data-find=\''.e(json_encode($items,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'\'>'.icon('search').'<input type="search" placeholder="Search" aria-label="Search" autocomplete="off" data-find-input><div class="nv-results" role="listbox" aria-label="Pages found" data-find-out hidden></div></div>';
 }
@@ -262,7 +277,7 @@ function admin_print_view(array $u):void{
  admin_heading('PRINT & DOWNLOAD','Everything you can print or download','Choose one. Print items open a preview first; download items save an Excel file you can open on any computer.');
  echo '<div class="pc-grid">';
  if(!function_exists('rbac_can')||rbac_can('teachers'))echo print_card('pc-passes',$img('teacher-passes'),'Teacher Passes','Each teacher’s ID, starter password and a QR code to sign in. Up to 10 on one A4 sheet.','<div class="pc-btns"><a class="btn primary" href="?page=teacher_cards">'.icon('print').'Print '.$tc.' pass'.($tc===1?'':'es').'</a></div>','Also on the Teachers page.');
- if(function_exists('rbac_can')&&function_exists('role_below')&&rbac_ready()&&!empty($u['active_role'])&&rbac_can('admin_passes'))echo print_card('pc-adpasses',$img('admin-passes'),'Admin Passes','An ID card for each person you gave a role: Division Viewers, Municipal, District and School administrators, Principals and System Developers. Coloured by role.','<div class="pc-btns"><a class="btn primary" href="?page=admin_passes">'.icon('print').'Print admin passes</a></div>','Also on the Organization page.');   // v216
+ if(!demo_hidden('admin_passes')&&function_exists('rbac_can')&&function_exists('role_below')&&rbac_ready()&&!empty($u['active_role'])&&rbac_can('admin_passes'))echo print_card('pc-adpasses',$img('admin-passes'),'Admin Passes','An ID card for each person you gave a role: Division Viewers, Municipal, District and School administrators, Principals and System Developers. Coloured by role.','<div class="pc-btns"><a class="btn primary" href="?page=admin_passes">'.icon('print').'Print admin passes</a></div>','Also on the Organization page.');   // v216
  echo print_card('pc-apass','icon:shield','My Admin Pass','Your administrator ID with a QR code. Scan it on a phone’s sign-in page to fill in your ID; you still type your password.','<div class="pc-btns"><a class="btn primary" href="?page=admin_pass">'.icon('print').'Print my pass</a></div>','Keep it private, like a password.');
  echo print_card('pc-report',$img('school-report'),'School report','Progress by grade and section, ready for the principal or the division.','<form method="get" class="pc-form"><input type="hidden" name="page" value="reports">'.print_select('Period','period',['year'=>'This school year','month'=>'This month','3m'=>'Last 3 months','all'=>'All time']).'<div class="pc-btns"><button class="btn primary">'.icon('print').'Open to print</button><a class="btn secondary" href="?page=report_csv">'.icon('excel').'Excel</a></div></form>','Also on the School reports page.');
  echo print_card('pc-backup','icon:db','Backup','A copy of all BULIG Quest records. Keep it on a USB drive or in Google Drive once a month.','<div class="pc-btns"><a class="btn primary" href="?page=backup_csv">'.icon('download').'Excel backup</a><a class="btn secondary" href="?page=backup_sql">'.icon('db').'Full database</a></div>','Also in Settings › School year.',admin_setting('last_backup_at','')===''?'NOT DONE YET':'');
@@ -408,7 +423,4 @@ function staff_pc_tip(array $u):string{
  if(!empty($_SESSION['pc_tip']))return '';$_SESSION['pc_tip']=1;$first=explode(' ',trim((string)$u['name']))[0];
  return '<template id="pc-tip" data-img="'.e(friend_img('kai','letter')).'" data-hi="'.e(($u['role']!=='teacher'?'Hi, ':'Hi, Teacher ').$first.'!').'"></template>';
 }
-
-
-
 

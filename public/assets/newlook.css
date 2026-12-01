@@ -1,0 +1,100 @@
+/* v225 Small polish on the design we already have. Loaded after theme.css and dark.css.
+   1. The floating sidebar is solid green again (no see-through blur: clearer and faster on phones).
+   2. Lessons: a clearer sky behind the activity, question cards with a dark green edge and a star tag.
+   3. Sign-in: the greeting chip is yellow with a dark green edge.
+   Buttons, tiles and tabs keep their old style. */
+:root{--nl-ink:#0c4d20;--nl-sh:0 5px 0 #0c4d20;--nl-sh2:0 3px 0 #0c4d20}
+
+/* 1. Sidebar: solid green, same floating shape */
+body.workspace:not(.demo-page) .sidebar,html:not(.lg-lite) body.workspace:not(.demo-page) .sidebar{background:linear-gradient(170deg,#0d5a2e,#0a4524 70%,#083a1f)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* 2. Lessons. The sky sits on its own fixed layer, so scrolling does not repaint it (no lag). */
+body.activity-page:not(.demo-page){background:transparent!important}
+body.activity-page:not(.demo-page)::before{content:"";position:fixed;inset:0;z-index:-1;background:#d9f2fb url(images/sky/lesson-world.svg) center bottom/cover no-repeat;pointer-events:none;transform:translateZ(0)}
+body.activity-page:not(.demo-page) .l1-app,body.activity-page:not(.demo-page) .l1-main,body.activity-page:not(.demo-page) .activity-main{background:transparent!important}
+html.dark body.activity-page:not(.demo-page){background:transparent!important}
+html.dark body.activity-page:not(.demo-page)::before{background:linear-gradient(#101c46,#2c3c86 55%,#1d3f28)}
+/* Question cards */
+body.activity-page .l1-q,body.activity-page .l2-dir,body.activity-page .l4-dir,body.activity-page .l1-mission,body.activity-page .l1-listen{background:linear-gradient(170deg,#fffaf0,#fff0b8 65%,#ffe48a)!important;border:2.5px solid var(--nl-ink)!important;box-shadow:var(--nl-sh)!important;border-radius:24px!important;color:#16351b}
+body.activity-page .l1-tag,body.activity-page .l1-mtag{background:#fff!important;color:#0c4d20!important;border:2px solid var(--nl-ink)!important;box-shadow:var(--nl-sh2);border-radius:14px!important}
+body.activity-page .l1-tag::before{content:"\2605";color:#f6c945;margin-right:6px;-webkit-text-stroke:.6px #c99a1c}
+/* Answer and content cards */
+body.activity-page .l1-card,body.activity-page .l2-card,body.activity-page .l4-card,body.activity-page .l1-rec,body.activity-page .photo-panel,body.activity-page .fluency-passage,body.activity-page .match-board,body.activity-page .l1-howto,body.activity-page .rl-block{background:linear-gradient(#fff,#fbfbf4)!important;border:2.5px solid var(--nl-ink)!important;box-shadow:var(--nl-sh)!important;border-radius:22px!important}
+/* Pictures in a white frame */
+body.activity-page .l1-pic img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l2-pic img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l1-pics img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l2-pics img:not([src*="characters/"]):not([src*="friends/"]){border:3px solid #fff!important;outline:2.5px solid var(--nl-ink);box-shadow:0 5px 0 var(--nl-ink)!important;border-radius:18px!important}
+/* Dark mode: keep the cards readable */
+html.dark body.activity-page .l1-card,html.dark body.activity-page .l2-card,html.dark body.activity-page .l4-card,html.dark body.activity-page .l1-rec,html.dark body.activity-page .photo-panel,html.dark body.activity-page .fluency-passage,html.dark body.activity-page .match-board{background:var(--sf)!important;color:var(--tx)!important}
+html.dark body.activity-page .l1-q,html.dark body.activity-page .l2-dir,html.dark body.activity-page .l4-dir{background:linear-gradient(170deg,#2a2616,#3a3216)!important;color:var(--tx)}
+
+/* 3. Sign-in greeting chip */
+.login-layout .lgn-greet{border:2px solid #0c4d20!important;box-shadow:0 3px 0 #0c4d20;background:linear-gradient(#ffe48a,#f6c945)!important;color:#0c4d20!important}
+
+/* 4. Layout fixes */
+/* Modules and activities: long level names (Level 5) no longer spill out of their tile on phones */
+.ce-levels{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:auto}
+.ce-level{height:auto!important;overflow:visible!important;min-width:0}
+.ce-level span{overflow-wrap:anywhere}
+/* Week plan: day names stay on one line ("Wednesday" was split) */
+body.view-week_plan .rg-t td:first-child b{white-space:nowrap;overflow-wrap:normal}
+@media(max-width:520px){body.view-week_plan .rg-t td:first-child b{font-size:.86rem}}
+/* Settings: a card alone in a two-column row uses the whole width (Sign-In Rules) */
+.ws-g2>.card:only-child{grid-column:1/-1}
+/* The friend standing in the corner: a little smaller on PC, and the page ends above it so it never hides the last card */
+@media(min-width:741px){
+ .fs-float img{height:140px}
+ .fs-float .fs-bub{bottom:120px;max-width:220px}
+ body.workspace.role-pupil:not(.activity-page) .main{padding-bottom:150px}
+}
+/* Week plan: the arrows stay beside the dates, and the lesson boxes fit the card on phones */
+.wp-week{flex-wrap:nowrap!important}
+.wp-week b{flex:1;min-width:0;text-align:center;font-size:15px;line-height:1.3}
+.wp-week .btn{flex:none}
+body.view-week_plan .rg-t{width:100%;min-width:0!important;table-layout:auto}
+body.view-week_plan .rg-t select{width:100%;min-width:0;max-width:100%}
+@media(max-width:520px){body.view-week_plan .rg-t td,body.view-week_plan .rg-t th{padding-left:6px;padding-right:6px}}
+/* Characters stand free: no box behind George's buddy steps or Max's "practise first" */
+body.activity-page .pk-solo,body.activity-page .wc-gate{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:0;padding-right:0}
+/* Pupil Overview: Today's goal fills its card neatly when the column beside it is tall (no big empty space) */
+@media(min-width:741px){
+ .pd-row:not(.one) .goal-card{display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:22px 20px;position:relative;background:radial-gradient(circle at 50% 0%,rgba(246,201,69,.16),transparent 60%),var(--white,#fff)}
+ .pd-row:not(.one) .goal-card .goal-ring{width:120px;height:120px}
+ .pd-row:not(.one) .goal-card .goal-ring::before{inset:13px}
+ .pd-row:not(.one) .goal-card .goal-ring b{font-size:1.7rem}
+ .pd-row:not(.one) .goal-card .goal-text{flex:none;display:flex;flex-direction:column;align-items:center}
+ .pd-row:not(.one) .goal-card .goal-text h2{font-size:1.2rem}
+ .pd-row:not(.one) .goal-card .goal-ch{position:absolute;right:14px;bottom:12px;width:70px;height:auto}
+}
+/* Tablets and small laptops (741–1100px): number tiles in 2 columns so their words do not stack,
+   and cards that sit alone in a row use the whole width (no half-empty rows) */
+@media(min-width:741px) and (max-width:1100px){
+ .ah-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .ah-bento>.card:only-child,.ah-bento>section.card:last-child:nth-child(odd){grid-column:1/-1}
+ .th-bento{grid-template-columns:minmax(0,1fr)!important}
+ .th-bento .ah-short{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .ws-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .pupil-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .qx-row,.pd-row{grid-template-columns:minmax(0,1fr)!important}
+ .pd-row:not(.one) .goal-card{min-height:0}
+}
+/* The lesson header is always BULIG green (dark green in dark mode), whatever else loads */
+body.activity-page .activity-header{background:var(--hero,linear-gradient(120deg,#023f10 0%,#034f15 40%,#0a6a20 100%))!important}
+html.dark body.activity-page .activity-header{background:linear-gradient(90deg,#0b2a18,#0e3a22)!important}
+
+/* Chat warnings: Claude the Protector pops up (warning 1 and 2), then the 5-minute pause on the 3rd */
+.wf-pop{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:rgba(12,40,20,.55)}
+.wf-pop-box{position:relative;width:min(440px,100%);display:flex;gap:14px;align-items:flex-end;padding:20px 20px 18px;border-radius:26px;background:linear-gradient(170deg,#fffaf0,#fff0b8);border:3px solid #c2410c;box-shadow:0 6px 0 #c2410c,0 24px 50px rgba(0,0,0,.3);animation:wf-in .35s cubic-bezier(.2,1.5,.4,1)}
+.wf-pop-lock .wf-pop-box{border-color:#b91c1c;box-shadow:0 6px 0 #b91c1c,0 24px 50px rgba(0,0,0,.3);background:linear-gradient(170deg,#fff5f5,#ffe1e1)}
+.wf-pop-box img{width:110px;height:auto;flex:none;margin-bottom:-6px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.2))}
+.wf-pop-tx{min-width:0;display:flex;flex-direction:column;gap:6px}
+.wf-pop-k{display:inline-block;width:max-content;font-size:.72rem;letter-spacing:.12em;font-weight:800;color:#fff;background:#c2410c;border-radius:10px;padding:3px 10px}
+.wf-pop-lock .wf-pop-k{background:#b91c1c}
+.wf-pop-tx h3{margin:0;font-size:1.2rem;color:#7c2d12}
+.wf-pop-tx p{margin:0;font-size:.95rem;line-height:1.4;color:#3b2a1a;font-weight:600}
+.wf-dots{display:flex;gap:6px}.wf-dots i{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #c2410c}.wf-dots i.on{background:#c2410c}
+.wf-pop-time{font-weight:700;color:#7f1d1d}.wf-pop-time b{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.wf-pop-tx .btn{margin-top:4px;align-self:flex-start}
+@keyframes wf-in{from{transform:scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.wf-pop-box{animation:none}}
+@media(max-width:420px){.wf-pop-box{flex-direction:column;align-items:center;text-align:center}.wf-pop-box img{width:96px;margin:0}.wf-pop-tx{align-items:center}.wf-pop-tx .btn{align-self:center}}
+form.mc-send.wf-locked textarea{background:#f3f4f6!important;cursor:not-allowed}
+

@@ -889,7 +889,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
  const wrap=(t,n)=>{const w=t.split(' '),L=[];let c='';for(const x of w){if((c+' '+x).trim().length>n&&c){L.push(c);c=x;}else c=(c+' '+x).trim();}if(c)L.push(c);return L;};
  let last=null;
  function build(){const wide=card.clientWidth>700;if(wide===last&&svg.childNodes.length)return;last=wide;
-  const T=data.tiers,N=T.length,W=wide?1000:420,TOP=wide?240:210,TH=wide?112:136,X0=wide?70:66,SW=wide?66:8,BW=wide?88:50,XR=W-(wide?22:8),BASE=TOP+N*TH,H=BASE+(wide?150:130);
+  const T=data.tiers,N=T.length,W=wide?1300:420,TOP=wide?200:210,TH=wide?66:136,X0=wide?70:66,SW=wide?66:8,BW=wide?88:50,XR=W-(wide?22:8),BASE=TOP+N*TH,H=BASE+(wide?110:130);
   const X=i=>X0+i*SW,Yt=i=>BASE-(i+1)*TH;
   let s=`<defs><linearGradient id="lb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe8ff"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient><linearGradient id="lb-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2c4"/><stop offset=".5" stop-color="#c8eab0"/><stop offset="1" stop-color="#b7e09c"/></linearGradient><linearGradient id="lb-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cc"/><stop offset="1" stop-color="#f2d9a0"/></linearGradient><linearGradient id="lb-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc86"/><stop offset="1" stop-color="#1d7a3c"/></linearGradient><linearGradient id="lb-cur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f29a0c"/></linearGradient><linearGradient id="lb-lock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f1"/><stop offset="1" stop-color="#b9c1b4"/></linearGradient><linearGradient id="lb-mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d7a0"/><stop offset="1" stop-color="#cde9c0"/></linearGradient><linearGradient id="lb-castle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e8"/><stop offset="1" stop-color="#ead9b4"/></linearGradient><radialGradient id="lb-shine" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="lb-sun" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#f6a700"/></radialGradient><pattern id="lb-tuft" width="60" height="44" patternUnits="userSpaceOnUse"><path d="M10 30q2-8 4 0q2-10 4 0M40 12q2-7 4 0q2-9 4 0" stroke="#9fd284" stroke-width="2" fill="none" stroke-linecap="round"/></pattern></defs>`;
   /* meadow, sky, sun, mountains, clouds, birds: the road map's scenery */
@@ -999,6 +999,62 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
    const u=new URL(location.href);u.searchParams.set('t',Date.now());u.hash='msg-end';location.replace(u.toString());}
   catch(x){say(x.message||'It could not be sent. Please check the internet and try again.');busy=false;go.disabled=false;voice=null;mode();}});
  mode();})();
+// Message safety: a pupil's message is checked while typing and sent without leaving the page. A blocked message stays in the box with a kind note.
+(()=>{const uid=+(document.querySelector('meta[name="bulig-uid"]')||{}).content||0;if(!uid)return;
+ const csrf=(document.querySelector('meta[name="csrf"]')||{}).content||'';
+ document.querySelectorAll('form.mc-send').forEach(f=>{const ta=f.querySelector('textarea[name="body"]'),go=f.querySelector('.mc-go'),err=f.querySelector('[data-mc-err]');if(!ta)return;
+  let t=null,seq=0,bad=false;
+  /* v225 the note stays, but Send works: an unkind word sent counts as a warning (3 warnings: XP taken and a 5-minute pause) */
+  let lockT=null;
+  const show=(m)=>{bad=!!m;f.classList.toggle('wf-bad',bad);ta.setAttribute('aria-invalid',bad?'true':'false');if(err){err.textContent=m||'';err.classList.toggle('wf-warn',bad);}};
+  const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const lock=(secs)=>{clearInterval(lockT);if(!(secs>0)){f.classList.remove('wf-locked');ta.disabled=false;if(go)go.disabled=false;return;}
+   const end=Date.now()+secs*1000;f.classList.add('wf-locked');ta.disabled=true;if(go)go.disabled=true;
+   const tick=()=>{const l=Math.max(0,Math.round((end-Date.now())/1000));if(err){err.textContent='Chat is paused. You can send again in '+fmt(l)+'.';err.classList.add('wf-warn');}const c=document.querySelector('[data-wf-count]');if(c)c.textContent=fmt(l);if(!l){clearInterval(lockT);lock(0);if(err)err.textContent='';}};tick();lockT=setInterval(tick,1000);};
+  const pop=(w,msg,secs)=>{const old=document.querySelector('.wf-pop');if(old)old.remove();
+   const third=w&&w.lock>0||secs>0;const img='assets/images/characters/claude-'+(third?'sad':'worried')+'.webp';
+   const el=document.createElement('div');el.className='wf-pop'+(third?' wf-pop-lock':'');el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');
+   const dots=w?Array.from({length:w.of},(_,i)=>'<i class="'+(i<w.n?'on':'')+'"></i>').join(''):'';
+   el.innerHTML='<div class="wf-pop-box"><img src="'+img+'" alt="Claude the Protector" width="120" height="150"><div class="wf-pop-tx"><b class="wf-pop-k">'+(third?'CHAT PAUSED':'WARNING '+(w?w.n+' OF '+w.of:''))+'</b><h3>'+(third?'Let’s take a short break':'Please use kind words')+'</h3><p></p>'+(dots?'<span class="wf-dots" aria-hidden="true">'+dots+'</span>':'')+(third?'<span class="wf-pop-time">You can chat again in <b data-wf-count>5:00</b></span>':'')+'<button type="button" class="btn primary">Okay, I understand</button></div></div>';
+   el.querySelector('p').textContent=msg||'';document.body.append(el);const b=el.querySelector('button');b.focus();b.addEventListener('click',()=>el.remove());};
+  const check=async()=>{const v=ta.value;if(!v.trim()){show('');return;}const n=++seq;const d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text',v);
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(n!==seq)return;show(j.ok?'':j.tip);}catch(e){}};
+  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(check,350);});
+  if(ta.value.trim())check();
+  /* a pause that is still running when the page opens */
+  (async()=>{try{const d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text','');const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(j.lock>0)lock(j.lock);}catch(e){}})();
+  f.addEventListener('submit',async e=>{if(e.defaultPrevented)return;e.preventDefault();if(f.dataset.busy||f.classList.contains('wf-locked'))return;f.dataset.busy='1';if(go)go.disabled=true;
+   const d=new FormData(f);d.set('ajax','1');
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok){delete f.dataset.busy;if(go)go.disabled=false;
+     if(j.warn||j.why==='lock'){const secs=j.why==='lock'?j.lock:(j.warn&&j.warn.lock)||0;pop(j.warn,j.error,secs);if(secs>0)lock(secs);else show(j.error);return;}
+     show(j.error||'It could not be sent. Please try again.');return;}
+    const u=new URL(location.href);u.searchParams.set('t',Date.now());u.hash='msg-end';location.replace(u.toString());}
+   catch(x){delete f.dataset.busy;if(go)go.disabled=false;if(err)err.textContent='It could not be sent. Please check the internet and try again.';}});
+ });})();
+// Message safety (admin): word lists as chips, and "Try a message" checks while typing
+(()=>{const c=document.getElementById('message-safety');if(!c)return;const csrf=(document.querySelector('meta[name="csrf"]')||{}).content||'';
+ const form=c.querySelector('[data-wf-form]'),dirty=c.querySelector('[data-wf-dirty]');
+ const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+ c.querySelectorAll('[data-wf-list]').forEach(box=>{const k=box.dataset.wfList,chips=box.querySelector('[data-wf-chips]'),inp=box.querySelector('[data-wf-in]'),raw=box.querySelector('[data-wf-raw]'),none=box.querySelector('.wf-none'),n=c.querySelector('[data-wf-n="'+(k==='wf_add'?'add':'allow')+'"]');
+  const words=()=>[...chips.querySelectorAll('.wf-chip')].map(x=>x.firstChild.textContent);
+  const sync=()=>{const w=words();raw.value=w.join('\n');none.hidden=w.length>0;if(n)n.textContent=w.length;if(dirty)dirty.hidden=false;};
+  const add=()=>{const vals=inp.value.split(',').map(v=>v.trim()).filter(Boolean);const have=words().map(w=>w.toLowerCase());
+   vals.forEach(v=>{v=v.slice(0,60);if(have.includes(v.toLowerCase())){const o=[...chips.querySelectorAll('.wf-chip')].find(x=>x.firstChild.textContent.toLowerCase()===v.toLowerCase());if(o){o.classList.remove('wf-flash');void o.offsetWidth;o.classList.add('wf-flash');}return;}
+    const s=document.createElement('span');s.className='wf-chip wf-new';s.innerHTML=esc(v)+'<button type="button" aria-label="Remove '+esc(v)+'" data-wf-x>×</button>';chips.insertBefore(s,none);have.push(v.toLowerCase());});
+   inp.value='';inp.focus();sync();};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();add();}else if(e.key==='Backspace'&&!inp.value){const l=[...chips.querySelectorAll('.wf-chip')].pop();if(l){l.remove();sync();}}});
+  box.querySelector('[data-wf-plus]').addEventListener('click',add);
+  chips.addEventListener('click',e=>{const x=e.target.closest('[data-wf-x]');if(!x)return;const ch=x.closest('.wf-chip');ch.classList.add('wf-out');setTimeout(()=>{ch.remove();sync();},160);});
+ });
+ if(form)form.addEventListener('submit',()=>{form.querySelectorAll('[data-wf-in]').forEach(i=>{if(i.value.trim())i.closest('[data-wf-list]').querySelector('[data-wf-plus]').click();});});
+ const t=c.querySelector('[data-wf-try]'),res=c.querySelector('[data-wf-res]');if(!t)return;let tm=null,seq=0;
+ const why={word:w=>'Blocked: the word “'+w+'”.',link:()=>'Blocked: it has a link.',phone:()=>'Blocked: it has a phone number.',contact:()=>'Blocked: it shares a social media account.'};
+ t.addEventListener('input',()=>{clearTimeout(tm);if(!t.value.trim()){res.textContent='';res.className='wf-res';return;}
+  tm=setTimeout(async()=>{const n=++seq,d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text',t.value);
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(n!==seq)return;
+    res.className='wf-res '+(j.ok?'ok':'no');res.textContent=j.ok?'A pupil can send this message.':why[j.why](j.word||'');}catch(e){}},300);});
+})();
 // v209 an open chat fits the screen: its header stays in view and the newest message is at the bottom of the chat
 (()=>{const c=document.querySelector('.mz-chat');if(!c)return;const fit=()=>{if(innerWidth<900){const y=c.getBoundingClientRect().top+scrollY-84;scrollTo(0,Math.max(0,y));}else scrollTo(0,0);const l=c.querySelector('.mz-log');if(l)l.scrollTop=l.scrollHeight;};
  requestAnimationFrame(fit);addEventListener('load',()=>setTimeout(fit,60),{once:true});const l=c.querySelector('.mz-log');c.querySelectorAll('.mz-log img').forEach(i=>i.addEventListener('load',()=>{if(l)l.scrollTop=l.scrollHeight;},{once:true}));})();
@@ -1008,7 +1064,7 @@ document.querySelectorAll('[data-muni-f]').forEach(m=>{const d=m.form.querySelec
 // v209 Verify All Readings: a tick opens only after that card's recording was played; the button counts the ticks
 (()=>{const f=document.querySelector('[data-rv-batch]');if(!f)return;const go=f.querySelector('[data-rv-go]'),n=f.querySelector('[data-rv-n]'),picks=[...document.querySelectorAll('[data-rv-pick]')];
  const sync=()=>{const k=picks.filter(p=>p.checked).length;n.textContent=k;go.disabled=!k;};
- picks.forEach(p=>{const card=p.closest('.rv-review');card&&card.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>{p.disabled=false;card.classList.add('rv-heard');const h=card.querySelector('[data-rv-hint]');if(h)h.textContent='I listened. Include this reading in Verify selected readings';},{once:true}));p.addEventListener('change',sync);});
+ picks.forEach(p=>{const card=p.closest('.rv-review');card&&card.querySelectorAll('audio,video').forEach(a=>a.addEventListener('play',()=>{p.disabled=false;card.classList.add('rv-heard');const h=card.querySelector('[data-rv-hint]');if(h)h.textContent='I listened. Include this reading in Verify selected readings';},{once:true}));p.addEventListener('change',sync);});
  f.querySelector('[data-rv-all]').addEventListener('click',()=>{const open=picks.filter(p=>!p.disabled);if(!open.length){alert('Play the recordings first. Only readings you listened to can be ticked.');return;}open.forEach(p=>p.checked=true);sync();});
  f.addEventListener('submit',e=>{const k=picks.filter(p=>p.checked).length;if(!k||!confirm('Verify '+k+' reading'+(k===1?'':'s')+' you listened to? The pupils will be notified.')){e.preventDefault();return;}go.disabled=true;});sync();})();
 // v209 Messages search: type a name and only the matching chats and faces stay
@@ -1281,3 +1337,5 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-qx-ov-close]'))
  const show=k=>{parts.forEach(([l,el],i)=>{const on=l.toLowerCase()===k;el.hidden=!on;nav.children[i].classList.toggle('on',on);nav.children[i].setAttribute('aria-selected',on?'true':'false');});try{sessionStorage.setItem('bulig-th-tab',k);}catch(e){}};
  parts.forEach(([l,el],i)=>{const b=document.createElement('button');b.type='button';b.className='pt-tab';b.setAttribute('role','tab');b.textContent=l;const n=el.querySelectorAll('.ah-li.hot,.qx-hrow,.rs-row').length;if(n&&l!=='Today'){const c=document.createElement('b');c.textContent=n;b.append(c);}b.addEventListener('click',()=>show(l.toLowerCase()));nav.append(b);});
  hero.after(nav);if(!parts.some(([l])=>l.toLowerCase()===key))key=parts[0][0].toLowerCase();show(key);})();
+// Video at checkpoints (teacher): tick every pupil whose parent agreed
+(()=>{const b=document.querySelector('[data-cpv-all]');if(!b)return;b.addEventListener('click',()=>{const c=[...document.querySelectorAll('.cpv-list input[type=checkbox]')],all=c.every(x=>x.checked);c.forEach(x=>x.checked=!all);b.textContent=all?'Tick all':'Untick all';});})();

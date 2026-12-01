@@ -6,7 +6,7 @@
      "Run the missing SQL" asks for the password again, saves a backup in storage/backups, then runs the missing files
      in order and remembers them (sys_migrations). Files that only change lesson content cannot be checked this way. */
 
-const SYS_DESC=['051_content_edits.sql'=>'Modules and activities (the Administrator changes content)','048_activity_time.sql'=>'Roxanne’s activity timer','049_fluency_log.sql'=>'Reading Growth page','050_class_tools.sql'=>'Week plan, groups and notes','047_studio_levels.sql'=>'Levels 8 and later','045_content_studio.sql'=>'Test as Pupil','044_streak_revives.sql'=>'Streak revives','040_hierarchy_roles.sql'=>'Division, municipal and district roles'];
+const SYS_DESC=['052_checkpoint_video.sql'=>'Video at checkpoints (Readings page)','051_content_edits.sql'=>'Modules and activities (the Administrator changes content)','048_activity_time.sql'=>'Roxanne’s activity timer','049_fluency_log.sql'=>'Reading Growth page','050_class_tools.sql'=>'Week plan, groups and notes','047_studio_levels.sql'=>'Levels 8 and later','045_content_studio.sql'=>'Test as Pupil','044_streak_revives.sql'=>'Streak revives','040_hierarchy_roles.sql'=>'Division, municipal and district roles'];
 
 function sys_root():string{return dirname(__DIR__);}
 /** [path => sha1] from public/bulig-check.php, or null when that file is missing. */
@@ -79,10 +79,10 @@ function sys_err_plain(array $e):array{
  $k=(string)($e['k']??'');
  return [$k==='fatal'||$k==='stopped'?'A page stopped working':($k==='warning'?'Something small went wrong':'A small warning'),'Send this to the BULIG Quest developer: the message and the file below.'];
 }
-function sys_errors_card(bool $can_clear):string{
- $E=sys_errors();$bad=count(array_filter($E,fn($e)=>in_array($e['k']??'',['fatal','stopped'],true)));
- $h='<section class="card sys-err" id="sys-errors"><div class="ws-hd"><h2>'.icon('alert').'Recent errors</h2><span class="sys-pill '.($E?($bad?'bad':'wait'):'ok').'">'.($E?count($E).' in 30 days':'None').'</span></div>';
- if(!$E)return $h.'<p class="okline-sys">'.icon('check').'No errors in the last 30 days.</p></section>';
+function sys_errors_card(bool $can_clear,int $days=30):string{
+ $E=sys_errors($days);$span=$days===1?'in 24 hours':'in '.$days.' days';$bad=count(array_filter($E,fn($e)=>in_array($e['k']??'',['fatal','stopped'],true)));
+ $h='<section class="card sys-err" id="sys-errors"><div class="ws-hd"><h2>'.icon('alert').'Recent errors</h2><span class="sys-pill '.($E?($bad?'bad':'wait'):'ok').'">'.($E?count($E).' '.$span:'None').'</span></div>';
+ if(!$E)return $h.'<p class="okline-sys">'.icon('check').'No errors '.($days===1?'in the last 24 hours':'in the last '.$days.' days').'.</p></section>';
  $h.='<ul class="sys-elist">';
  foreach(array_slice($E,0,12) as $e){[$t,$do]=sys_err_plain($e);if(!$can_clear)$do='The System Developer sees this on the Update check and can fix it.';$stop=in_array($e['k']??'',['fatal','stopped'],true);
   $h.='<li class="'.($stop?'bad':'warn').'"><div class="sys-eh"><b>'.e($t).'</b><span>'.e(date('M j, g:i A',strtotime((string)$e['t']))).((int)$e['n']>1?' · '.(int)$e['n'].' times':'').'</span></div><p>'.e($do).'</p>'

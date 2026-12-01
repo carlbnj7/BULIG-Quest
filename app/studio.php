@@ -6,7 +6,7 @@
    - Levels already made in the studio (Level 8 and later): published ones work for pupils as before, drafts stay hidden.
    - "Test as Pupil": each System Developer has one hidden test pupil (users.role 'tester'). It answers for real, with every
      level open. It has no school, class or teacher, so it never appears in reports, lists or leaderboards. */
-const STUDIO_ACTIONS=['studio_test_start','studio_test_reset'];
+const STUDIO_ACTIONS=['studio_test_start','studio_test_reset','ce_save','ce_reset','ce_add','ce_add_cards','ce_copy','ce_import','ce_preview','ce_level_add','ce_level_save','ce_lesson_add'];   // v222 the System Developer edits content too
 
 function studio_ready():bool{static $ok;if($ok===null){try{$ok=(bool)one("SHOW TABLES LIKE 'studio_lessons'");}catch(Throwable $e){$ok=false;}}return $ok;}
 /** A Content Developer's hidden test pupil. */

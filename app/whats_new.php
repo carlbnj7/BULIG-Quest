@@ -3,68 +3,29 @@
    BULIG is updated: a construction sign with Bob and the new things for their role. Closing it keeps a copy on the
    bell (Notifications), and ?whatsnew=1 opens it again. Seen is kept in settings (whatsnew_<update>_<id>), no SQL.
    For a new update: change WHATS_NEW_ID and the lists below. */
-const WHATS_NEW_ID='v221';
-/* v221: the earlier update (v216) stays in the popup, under "Earlier update" */
-const WHATS_NEW_PREV=[
- 'guest'=>[
-  ['star','Star Jars','Every star you earn goes in a Star Jar. Each level has one, and the Big Star Jar holds them all.'],
-  ['check','Play again','Got 1 or 2 stars? Play the activity again for 3 stars and more XP. Your best score is kept.'],
-  ['star','Class Star Race and Zion’s mission','Your section races other sections for stars each week, and Zion gives +30 XP when you earn 10 stars in a week. Max lets you hear your first and latest reading.'],
-  ['clock','Roxanne times each activity','After each activity, Roxanne the Timekeeper tells how long it took and your fastest time.'],
-  ['user','Your BULIG friends have new jobs','Zion keeps your stars, Mia cheers the words you build, and Jeepy drives you to the next level.'],
- ],
- 'pupil'=>[
-  ['star','Star Jars','Every star goes in your Star Jar. Tap the jar on your road map to see it. Zion the Star Keeper keeps them!'],
-  ['check','Play again for 3 stars','Got 1 or 2 stars? Tap Play again. A new star gives +5 XP. Already 3 stars? Practice for +2 XP. Your best is always kept.'],
-  ['shield','Your Secret Code','After your password, you now type a 4-number Secret Code that only you know. Make it the first time you sign in and earn +20 XP. Forgot it? Ask your teacher.'],
-  ['star','A paper sky','Your name panel has a paper sky that changes with the time of day: blue in the morning, orange in the afternoon and stars at night. Pages also move more smoothly.'],
-  ['arrow','Continue where you stopped','Left an activity half done? Tap Continue on your Overview. A yellow speaker reads cards to you, and Jeepy drives you to the next lesson. Settings has a calm mode too.'],
-  ['star','Weekly mission and Star Race','Earn 10 stars this week for +30 XP from Zion! Help your section win the Class Star Race. Listen to your first and latest reading with Max.'],
-  ['clock','Roxanne the Timekeeper','After each activity, Roxanne tells you how long it took. Try to beat your fastest time!'],
-  ['user','Friends with new jobs','Mia cheers every word you build, Max cheers your reading, and Jeepy honks when you finish a level.'],
-  ['edit','New keyboard','The letter tiles look like a phone keyboard. When there are letter clues, just tap the clue.'],
-  ['mic','Easier reading','A big Start reading button, and Roxanne’s little clock times you while you read.'],
- ],
- 'teacher'=>[
-  ['star','Star Jars and Play again','Pupils can play a finished activity again for 3 stars. BULIG Quest keeps the best score and still saves the first try for you.'],
-  ['cal','Week plan, groups and notes','Pick a lesson for each day (Week plan), make reading groups to message or print, and keep private notes on a pupil. Home now has tabs.'],
-  ['shield','PIN for everyone','Every account now types a 4-digit PIN after the password. My Pupils › Secret Codes shows who made one; Clear code lets a pupil make a new one.'],
-  ['people','Parent cards and Needs help','Print a progress card for each family, with a QR code to a read-only page. Home now lists pupils who may need you. The administrator can set answering hours.'],
-  ['chart','Reading growth','Teaching › Reading growth shows how each pupil’s reading changed: pre-test to post-test, started at to now, and Level 4 words per minute and accuracy. Print it for your panel.'],
-  ['clock','Time on each activity','Roxanne the Timekeeper shows how long each answer took (pupil › Answers and scores). Red means much slower than the class usually takes.'],
-  ['check','Fair XP','+5 XP for each new star, +2 XP for practice (3 times a day). Pre-tests and post-tests cannot be played again.'],
-  ['edit','Letter tiles','A phone-style keyboard, letter clues as buttons, and blanks like “_og” stay one word.'],
-  ['user','Friends with new jobs','Zion keeps the stars, Mia cheers built words, Jeepy drives to the next level, Bruno helps with bug reports.'],
- ],
- 'admin'=>[
-  ['star','Star Jars and Play again','Pupils can play a finished activity again for 3 stars. The best score is kept, and the first try is saved for teachers.'],
-  ['chart','Reading growth by grade','Your dashboard shows the average pre-test and post-test of each grade. Jarvis reminds you to download a backup each month.'],
-  ['shield','PIN for everyone','Every account, admins included, types a 4-digit PIN after the password, in a popup. A new password you make for someone also clears their PIN.'],
-  ['clock','Answering hours','Settings › Schedule: choose the days and times pupils may answer. Outside them, Roxanne tells pupils when answering opens. Work made without internet is always kept.'],
-  ['print','Admin passes','Print admin passes from the Print Centre. ID cards are coloured by role.'],
-  ['shield','Division Viewer','A new view-only role that sees every school in the division.'],
-  ['shield','System Developer','The Content Developer is now the System Developer: Home shows which files did not upload and which SQL is missing, and runs the missing SQL.'],
- ],
-];
+const WHATS_NEW_ID='v225';
+/* v225: only this update is shown. The older updates were removed from the popup. */
+const WHATS_NEW_PREV=[];
 const WHATS_NEW=[
  'guest'=>[
-  ['book','Lessons that grow','The Division Admin can now update the lessons and add new levels, so BULIG Quest keeps growing with the modules.'],
+  ['camera','Video at checkpoints','At the Pre-Assessment and Post-Assessment, a pupil can read with the camera on, so the teacher sees the reading. Only when the teacher turns it on and the parent agreed. Videos are deleted after 30 days.'],
   ['shield','Kind words only','Messages are checked before they are sent: no bad words in English, Filipino or Bisaya, no links and no phone numbers.'],
+  ['star','Faster and clearer','Pages open faster on phones, and lessons have a brighter sky so the pictures and words are easier to see.'],
  ],
  'pupil'=>[
-  ['shield','Kind words only','Your messages are checked before they are sent. Use kind words, and keep your phone number and accounts safe. Bad words in English, Filipino and Bisaya are not sent.'],
-  ['book','Lessons that grow','Your lessons can now be updated by the Division, and new levels can join your road map after Level 7.'],
+  ['camera','Read with the camera','At some Pre-Assessments and Post-Assessments, your teacher may ask you to read with the camera on. Tap Start camera, read out loud, then send your answer. Only your teacher sees the video. No camera? Read with your voice like before.'],
+  ['shield','Kind words only','Your messages are checked before they are sent. If a word is not kind, BULIG Quest tells you which one, and your message stays so you can fix it.'],
+  ['star','A brighter lesson sky','Your lessons now have a sunny sky with hills, and the question cards are easier to see.'],
  ],
  'teacher'=>[
-  ['play','Test as Pupil','Class Demo is now Test as Pupil (Teaching menu). Open BULIG Quest as a hidden test pupil: every level open, answer for real, nothing counts in any report. Tap Back to my account when done.'],
-  ['shield','Message safety','Pupils’ messages are checked: bad words in English, Filipino and Bisaya (also giatay, y4wa), links, phone numbers and accounts are not sent.'],
-  ['book','Lessons can change','The Division Admin can fix a card’s words, pictures and right answers. Answer reviews and class results use the right answers saved there.'],
+  ['camera','Video at checkpoints','Verify Readings › Video at checkpoints: turn it on and tick the pupils whose parent agreed. The Pre-Assessment and Post-Assessment readings then record a short video (up to 1 minute). Watch it on the Verify Readings page. Only you and the administrator can see it, and it is deleted after 30 days. Daily lessons stay voice only.'],
+  ['shield','Message safety','Pupils’ messages are checked: bad words in English, Filipino and Bisaya, links and phone numbers are not sent. The pupil sees which word to change.'],
+  ['star','Faster pages','Pages are faster on low-cost phones, and the layouts are the same on PC and phone.'],
  ],
  'admin'=>[
-  ['book','Modules and activities','Menu › CONTENT: change the words on each card, the pictures, the choices and the right answers. Add new activities. Reset to original anytime. Import 051_content_edits.sql first.'],
-  ['star','New levels','Add Level 8 and later: name, cover, lessons and activities. It stays hidden until you publish it; then it is on every pupil’s road map.'],
-  ['play','Test as Pupil','Open BULIG Quest as a hidden test pupil to check your changes before pupils do. Teachers have it too (it replaced Class Demo).'],
-  ['shield','Message safety','Settings › Security: pupils’ bad words in English, Filipino and Bisaya are blocked. Add words to block or allow, and try a message.'],
+  ['camera','Video at checkpoints','Teachers can record a short video at the Pre-Assessment and Post-Assessment readings (parent consent and the teacher’s switch needed). Import 052_checkpoint_video.sql first. Videos are deleted after 30 days.'],
+  ['shield','Word filter','Settings › Security: add words to block or allow as chips, and try a message to see what pupils will see.'],
+  ['star','Faster pages','Pages are faster on low-cost phones, and the layouts are the same on PC and phone.'],
  ],
 ];
 function wn_key(int $uid):string{return 'whatsnew_'.WHATS_NEW_ID.'_'.$uid;}
@@ -72,7 +33,7 @@ function wn_seen(int $uid):bool{try{return (bool)val('SELECT 1 FROM settings WHE
 function wn_icon(string $k):string{
  $d=['school'=>'<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5"/>','user'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','swap'=>'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>','print'=>'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>','key'=>'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3"/>','jeep'=>'<rect x="3" y="6" width="18" height="10" rx="2"/><path d="M3 11h18M8 6V4h8v2"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/>','ladder'=>'<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>','match'=>'<circle cx="5" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7c6 0 4 10 10 10"/>',
   'edit'=>'<path d="M4 20h4L19 9l-4-4L4 16z"/>','comic'=>'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v8"/>','book'=>'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
-  'check'=>'<path d="M5 12l4 4 10-10"/>','play'=>'<path d="M7 4v16l13-8z"/>','shield'=>'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>','mic'=>'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','search'=>'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','alert'=>'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>','phone'=>'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>','star'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>'][$k]??'';
+  'check'=>'<path d="M5 12l4 4 10-10"/>','camera'=>'<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/>','play'=>'<path d="M7 4v16l13-8z"/>','shield'=>'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>','mic'=>'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','search'=>'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','alert'=>'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>','phone'=>'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>','star'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>'][$k]??'';
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$d.'</svg>';
 }
 /** The popup, or '' when this account has seen it (or another first-time screen is showing). */

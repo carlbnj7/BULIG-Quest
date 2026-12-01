@@ -61,7 +61,7 @@ html.dark body:not(.demo-page) .sidebar nav a.active,html.dark body:not(.demo-pa
 html.dark body:not(.demo-page) .pupil-tabbar a{color:#cfe9d9!important}
 html.dark body:not(.demo-page) .pupil-tabbar a.on,html.dark body:not(.demo-page) .pupil-tabbar .tab-play{color:#ffd23f!important}
 html.dark body:not(.demo-page) a.pupil-stat{color:var(--tx)!important}
-html.dark:has(body.demo-page){background:#fdf8e6;color-scheme:light}
+html.dark.hf-body-demo-page{background:#fdf8e6;color-scheme:light}
 /* Green buttons and selected tabs look the same as in light mode: the one green, with white writing.
    Links in the page are light green in dark mode with a long selector; :not(#_) makes this rule stronger than it. */
 html.dark body:not(.demo-page):not(#_) :is(a.l1-big,a.pt-tab.on,a.rv-tab.on,a.dc-tab.on,.ws-tabs a.on,a.lb-mini-go,.rv-item[open] .rv-go),html.dark body:not(.demo-page):not(#_) :is(a.l1-big,a.pt-tab.on,a.rv-tab.on,a.dc-tab.on,.ws-tabs a.on) *{color:#fff!important}

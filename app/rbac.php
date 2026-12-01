@@ -384,12 +384,13 @@ function monitor_dashboard(array $u):void{
  $lessons=$n("SELECT COUNT(*) FROM pupil_progress p JOIN users u ON u.id=p.pupil_id WHERE u.school_id IN ($in) AND p.completed_at>='$wk'");
  $wait=rv_ready()?$n("SELECT COUNT(*) FROM reading_verifications r JOIN users u ON u.id=r.pupil_id WHERE u.school_id IN ($in) AND r.state IN ('pending','missing')"):0;
  $vo=!empty($u['view_only']);
- echo '<div class="mon-head"><div><span class="eyebrow">'.e(mb_strtoupper(ROLES[$r][0])).($vo?' · VIEW ONLY':' · DASHBOARD').'</span><h1>'.e($place!==''?$place:'My area').'</h1><p class="muted">'.($vo?'Reading progress in your area. You can look and compare; changes are made by the teachers and administrators.':'Create and manage the accounts under you, and follow reading progress in your area.').'</p></div>'.($vo?'<span class="mon-badge">'.icon('eye').'View only</span>':'').'</div>';
+ $demo=function_exists('demo_hidden')&&demo_hidden('org')&&$r==='central_admin';   // v223 panel demo: plain Administrator words
+ echo '<div class="mon-head"><div><span class="eyebrow">'.($demo?'ADMINISTRATOR':e(mb_strtoupper(ROLES[$r][0]))).($vo?' · VIEW ONLY':' · DASHBOARD').'</span><h1>'.e($place!==''?$place:'My area').'</h1><p class="muted">'.($vo?'Reading progress in your area. You can look and compare; changes are made by the teachers and administrators.':($demo?'Manage the schools and teachers, and follow the reading progress of the pupils.':'Create and manage the accounts under you, and follow reading progress in your area.')).'</p></div>'.($vo?'<span class="mon-badge">'.icon('eye').'View only</span>':'').'</div>';
  if(function_exists('announcements_board')&&($ann=announcements_for($u))||(!$vo&&rbac_can('announce')))echo announcements_board($ann,!$vo&&rbac_can('announce')?'?page=settings&tab=announcements':'');   // v212 bulletin board
  if(function_exists('backup_remind_card'))echo backup_remind_card();
- if(($u['active_role']??'')==='central_admin'&&function_exists('sys_errors')&&sys_errors(7))echo sys_errors_card(false);   // v217 the error log (the System Developer clears it)
+ if(($u['active_role']??'')==='central_admin'&&!(function_exists('demo_hidden')&&demo_hidden('errors'))&&function_exists('sys_errors')&&sys_errors(1))echo sys_errors_card(false,1);   // v222 the Division Admin sees only the last 24 hours   // v217 the error log (the System Developer clears it)
  if(function_exists('growth_by_grade_card'))echo growth_by_grade_card(" AND u.school_id IN ($in)");   // v216
- if(!$vo)echo role_manage_panel($u);
+ if(!$vo&&!(function_exists('demo_hidden')&&demo_hidden('org')))echo role_manage_panel($u);   // v223 panel demo
  echo admin_kpis([['school',count($S),count($S)===1?'School':'Schools','',false],['user',$teachers,'Teachers','',false],['people',number_format($pupils),'Pupils','',false],['fire',number_format($active),'Learned this week',$pupils?round($active/$pupils*100).'% of pupils':'',false],['book',number_format($lessons),'Lessons finished this week','',false],['mic',number_format($wait),'Readings waiting for teachers','',false]]);
  /* pupils by reading level */
  $lv=rows("SELECT a.level_id,COUNT(*) n FROM pupil_level_assignments a JOIN users u ON u.id=a.pupil_id AND u.active=1 WHERE u.school_id IN ($in) GROUP BY a.level_id");$tot=array_sum(array_column($lv,'n'))?:1;

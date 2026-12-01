@@ -25,6 +25,8 @@ function action():void{
  if(str_starts_with($action,'studio_'))studio_action($action);
  if(str_starts_with($action,'sys_'))sys_action($action);   // v217 System Developer: run the missing SQL
  if(str_starts_with($action,'ce_'))ce_action($action);
+ if($action==='cpv_save')cpv_action($action);   // video at checkpoints (teacher)
+ if($action==='wf_check'){$cu=current_user();if(!$cu)fail('Please sign in.',401);word_filter_live($cu);}
  if($action==='wf_save'||$action==='wf_try')word_filter_action($action);   // panel revision: message safety word lists   // panel revision: the Administrator changes modules and activities
  if($action==='tk_design'){$t=require_role('teacher');$d=(string)($_POST['design']??'b');if(!function_exists('id_design')||!isset(ID_THEMES[$d]))$d='b';q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',['tk_design_'.(int)$t['id'],$d]);flash('Ticket design saved.');go('?page=cards'.(isset($_POST['section'])?'&section='.(int)$_POST['section']:''));}   // v216   // v215 Content Studio (app/studio.php)
  if(!in_array($action,['first_password','logout','login','key_login','quick_login'],true)&&teacher_must_change(current_user()))fail('Make your own password first.',403);
@@ -235,7 +237,7 @@ function action():void{
    /* Level 1 is oral: the answer is a voice recording, or the teacher heard it in class. */
    /* Level 4 is read aloud the same way: the reading is recorded and its time is kept. */
    $l4read=$mode==='answer'&&lesson_level((int)$a['lesson_id'])===5&&level4_passage_parts($a)!==null;
-   $oral=$mode==='answer'&&!$exact&&(l1_screens((int)$a['lesson_id'])||$l4read);$apath=null;
+   $oral=$mode==='answer'&&!$exact&&((l1_screens((int)$a['lesson_id'])&&!(function_exists('ce_own_raw')&&ce_ready()&&ce_own_raw((int)$a['id'])))||$l4read);$apath=null;   // v222 card activities answer card by card
    if($oral){if($audio===''&&!$heard)fail('Record your answer first.');$secs=max(0,min(3600,(int)($_POST['secs']??0)));
     /* v173: on iPhones BULIG only listens (no recording), so the words it heard are the answer */
     $heardOnly=$audio===''&&$transcript!=='';
@@ -253,7 +255,7 @@ function action():void{
    $status=$ok||$test?'completed':'retry';$when=offline_answer_time()??date('Y-m-d H:i:s');
    q('INSERT INTO activity_completion(pupil_id,activity_id,response,drawing,transcript,prompt_snapshot,activity_revision,status,submitted_at,outcome,score,max_score) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE response=VALUES(response),drawing=VALUES(drawing),transcript=VALUES(transcript),prompt_snapshot=VALUES(prompt_snapshot),activity_revision=VALUES(activity_revision),status=VALUES(status),submitted_at=VALUES(submitted_at),outcome=VALUES(outcome),score=VALUES(score),max_score=VALUES(max_score),audio_path=NULL,audio_paths=NULL,rubric_scores=NULL,reviewed_by=NULL,reviewed_at=NULL',[$pid,$aid,$answer,$drawing?:null,$transcript?:null,level2_prompt_snapshot($a),$a['revision'],$status,$when,$outcome,$score,$max]);
    if($test)$ok=true;
-   if(!empty($_POST['audio_card'])&&is_array($_POST['audio_card'])&&in_array(lesson_level((int)$a['lesson_id']),[2,3,4,9,7],true)&&l2a_audio_supported()&&($ap=l2a_save_audios($_POST['audio_card'],$pid,$aid)))q('UPDATE activity_completion SET audio_paths=? WHERE pupil_id=? AND activity_id=?',[json_encode($ap),$pid,$aid]);
+   if(!empty($_POST['audio_card'])&&is_array($_POST['audio_card'])&&(in_array(lesson_level((int)$a['lesson_id']),[2,3,4,9,7],true)||(function_exists('ce_own_raw')&&ce_own_raw((int)$aid)))&&l2a_audio_supported()&&($ap=l2a_save_audios($_POST['audio_card'],$pid,$aid)))q('UPDATE activity_completion SET audio_paths=? WHERE pupil_id=? AND activity_id=?',[json_encode($ap),$pid,$aid]);
    if($apath)q('UPDATE activity_completion SET audio_path=? WHERE pupil_id=? AND activity_id=?',[$apath,$pid,$aid]);
    if(offline_answer_time())q('INSERT INTO audit_log(actor_id,action,details) VALUES(?,?,?)',[$pid,'offline_answer','activity '.$aid.' at '.$when]);
    $cid=(int)val('SELECT id FROM activity_completion WHERE pupil_id=? AND activity_id=?',[$pid,$aid]);$GLOBALS['bulig_vowel_lesson']=function_exists('vowel_lesson')&&vowel_lesson((int)$a['lesson_id']);if(!$exact)key_save_score($cid);/* v216 an answer marked with its key keeps that score */
@@ -265,8 +267,8 @@ function action():void{
    /* Stars (v181): a lesson activity below 2 stars (80%) is not finished. It opens again for a fresh try (wrong tries reset). */
    $gate=null;if($ok&&($a['phase']??'')==='learn'&&function_exists('completion_frac')&&($fr=completion_frac(one('SELECT score,max_score FROM activity_completion WHERE id=?',[$cid])))!==null&&round($fr*100,6)<STAR_PASS){
     $gate=$fr;$ok=false;q("UPDATE activity_completion SET status='retry' WHERE id=?",[$cid]);unset($_SESSION['ck'][$aid]);}
-   if(!$replay)rv_capture($cid,$a);
-   if($replay){$rp=replay_settle($pid,$a,$replay,$cid);$ok=true;$gate=null;if($rp['kept_new'])rv_capture($cid,$a);}
+   if(!$replay){rv_capture($cid,$a);cpv_capture($cid,$a);}
+   if($replay){$rp=replay_settle($pid,$a,$replay,$cid);$ok=true;$gate=null;if($rp['kept_new']){rv_capture($cid,$a);cpv_capture($cid,$a);}}
    if($ok&&!$replay){q('DELETE FROM activity_drafts WHERE pupil_id=? AND activity_id=?',[$pid,$aid]);update_learning($pid,$aid);$awardedXp=(int)val('SELECT amount FROM xp_transactions WHERE pupil_id=? AND activity_id=?',[$pid,$aid]);}
    db()->commit();$message=$ok?($test?'Your answer is saved.':($exact?'Correct! Great work.':($mode==='none'?'You’re ready for the next step.':($mode==='perform'?'Activity completed. Well done!':($oral?'Your answer is saved. Great speaking!':'Your response is saved. Thank you for sharing!'))))):'Not quite yet. Listen again and give it another try.';
   }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}

@@ -18,7 +18,8 @@ const CE_PHASES=['pre'=>'Before we begin (pre-test)','learn'=>'Let’s practice 
 
 function ce_ready():bool{static $r;if($r===null){try{$r=(bool)one("SHOW TABLES LIKE 'content_edits'");}catch(Throwable $e){$r=false;}}return $r;}
 /** The Division Admin edits content. Before the role update every administrator is the Division Admin. */
-function ce_can(?array $u):bool{return $u&&($u['role']??'')==='admin'&&empty($u['view_only'])&&in_array((string)($u['active_role']??''),['','central_admin'],true);}
+function ce_can(?array $u):bool{if(!$u||!empty($u['view_only'])||!empty($u['is_tester']))return false;if(($u['role']??'')==='studio')return true;   // v222 the System Developer too
+ return ($u['role']??'')==='admin'&&in_array((string)($u['active_role']??''),['','central_admin','content_dev'],true);}
 /** Every saved change, read once per page: activity id => row (cards, answer_key, original decoded). */
 function ce_all(bool $fresh=false):array{
  static $m=null;if($fresh)$m=null;
@@ -80,7 +81,7 @@ function ce_has_upload(string $f):bool{
 function ce_lesson(int $lid):?array{return one('SELECT l.*,m.level_id,m.grade_level FROM lessons l JOIN modules m ON m.id=l.module_id WHERE l.id=?',[$lid]);}
 function ce_lesson_name(array $l):string{$s=lesson_display_label((int)$l['level_id'],(int)$l['position']);$t=trim((string)($l['subtitle']??''))?:trim((string)($l['title']??''));return $t!==''&&$t!==$s?$s.' · '.$t:$s;}
 /** The cards pupils see (with changes), or null for an activity without cards. */
-function ce_set(array $a):?array{return in_array(lesson_level((int)$a['lesson_id']),CE_CARD_LEVELS,true)&&function_exists('l2a_set')?l2a_set($a):null;}
+function ce_set(array $a):?array{if(function_exists('ce_own_raw')&&ce_own_raw((int)$a['id']))return ce_own_set($a);return in_array(lesson_level((int)$a['lesson_id']),CE_CARD_LEVELS,true)&&function_exists('l2a_set')?l2a_set($a):null;}
 /** The module's own cards and answer key, without changes. */
 function ce_base(array $a):array{$GLOBALS['ce_skip']=1;try{$s=in_array(lesson_level((int)$a['lesson_id']),CE_CARD_LEVELS,true)&&function_exists('l2a_set_base')?l2a_set_base($a):null;$k=activity_key($a)??[];}finally{unset($GLOBALS['ce_skip']);}return [$s,$k];}
 function ce_kinds(array $c):array{return array_values(array_unique(array_map('strval',$c['ui']['answer']??[])));}
@@ -109,7 +110,7 @@ function ce_img(string $src,string $alt):string{$r=resolved_image_path($src);ret
 /* ---------- page ---------- */
 function content_view(array $u):void{
  echo '<link rel="stylesheet" href="'.e(asset_url('content.css')).'"><script defer src="'.e(asset_url('content.js')).'"></script>';
- if(!ce_can($u)){echo '<section class="card"><h1>Modules and activities</h1><p class="muted">Only the Division Admin changes the modules and activities.</p></section>';return;}
+ if(!ce_can($u)){echo '<section class="card"><h1>Modules and activities</h1><p class="muted">Only the Division Admin and the System Developer change the modules and activities.</p></section>';return;}
  if(!ce_ready()){echo hm_head('CONTENT','Modules and activities','Change the lessons and activities pupils answer.').'<section class="card rs-card"><p class="muted">Import <b>051_content_edits.sql</b> in phpMyAdmin first. Then this page opens.</p></section>';return;}
  $aid=(int)($_GET['activity']??0);$lid=(int)($_GET['lesson']??0);
  if($aid){$a=one('SELECT * FROM activities WHERE id=?',[$aid]);if($a){ce_activity_view($a);return;}}
@@ -123,11 +124,11 @@ function ce_crumbs(array $parts):string{
 }
 function ce_levels_view():void{
  $levels=ce_levels();$lv=(int)($_GET['level']??0);if(!isset($levels[$lv]))$lv=0;
- $edited=[];foreach(rows('SELECT m.level_id,COUNT(*) n FROM content_edits c JOIN activities a ON a.id=c.activity_id JOIN lessons l ON l.id=a.lesson_id JOIN modules m ON m.id=l.module_id GROUP BY m.level_id') as $r)$edited[(int)$r['level_id']]=(int)$r['n'];
+ $edited=[];$added=[];foreach(rows('SELECT m.level_id,c.added,COUNT(*) n FROM content_edits c JOIN activities a ON a.id=c.activity_id JOIN lessons l ON l.id=a.lesson_id JOIN modules m ON m.id=l.module_id GROUP BY m.level_id,c.added') as $r){if((int)$r['added'])$added[(int)$r['level_id']]=(int)$r['n'];else $edited[(int)$r['level_id']]=(int)$r['n'];}
  echo hm_head('CONTENT','Modules and activities','Change what pupils see and answer: the directions, the words on each card, the pictures, the choices and the right answers. Add new activities to a lesson. Changes show to pupils right away.');
  echo '<section class="card rs-card"><div class="ws-hd"><h2>'.icon('book').'1. Choose a level</h2></div><div class="ce-levels">';
  foreach($levels as $id=>$t){$n=(int)val('SELECT COUNT(*) FROM activities a JOIN lessons l ON l.id=a.lesson_id JOIN modules m ON m.id=l.module_id WHERE m.level_id=?',[$id]);
-  echo '<a class="ce-level'.($id===$lv?' on':'').'" href="'.ce_url(['level'=>$id]).'#ce-lessons"'.($id===$lv?' aria-current="true"':'').'><b>'.e(level_label($id)).'</b><span>'.e(preg_replace('~\s*[–·-]\s*Level\s+\w+$~u','',(string)$t)).'</span><small>'.number_format($n).' activities'.(!empty($edited[$id])?' · '.$edited[$id].' changed':'').'</small></a>';}
+  echo '<a class="ce-level'.($id===$lv?' on':'').'" href="'.ce_url(['level'=>$id]).'#ce-lessons"'.($id===$lv?' aria-current="true"':'').'><b>'.e(level_label($id)).'</b><span>'.e(preg_replace('~\s*[–·-]\s*Level\s+\w+$~u','',(string)$t)).'</span><small>'.number_format($n).' activit'.($n===1?'y':'ies').(!empty($edited[$id])?' · '.$edited[$id].' changed':'').(!empty($added[$id])&&$added[$id]<$n?' · '.$added[$id].' added':'').(function_exists('studio_level')&&($sl=studio_level($id))?' · '.($sl['status']==='published'?'Published':'Hidden'):'').'</small></a>';}
  echo '</div>';
  if(function_exists('studio_levels_ready')&&studio_levels_ready()){
   echo '<details class="ce-addlevel"'.(isset($_GET['newlevel'])?' open':'').'><summary class="btn">'.icon('edit').'Add a new level</summary><form method="post" enctype="multipart/form-data" class="ce-form">'.csrf_field().'<input type="hidden" name="action" value="ce_level_add">';
@@ -136,6 +137,7 @@ function ce_levels_view():void{
   echo '<div class="ce-row"><label>Cover picture (optional)<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label><label>Modules<select name="modules"><option value="one">One module for every grade (like Levels 1 to 3)</option><option value="grades">A separate module for each grade (like Levels 4 to 7)</option></select></label></div>';
   echo '<fieldset class="ce-grades"><legend>Grades (for a separate module for each grade)</legend>';for($g=1;$g<=10;$g++)echo '<label class="ce-check"><input type="checkbox" name="grades[]" value="'.$g.'">Grade '.$g.'</label>';echo '</fieldset>';
   echo '<button class="btn primary">'.icon('check').'Make the level (hidden)</button></form></details>';
+  ce_package_bar();
  }
  echo '</section>';
  if($lv)ce_lessons_list($lv);
@@ -144,10 +146,17 @@ function ce_levels_view():void{
   foreach($recent as $r)echo '<li><a href="'.ce_url(['activity'=>(int)$r['activity_id']]).'">'.e($r['title']).'</a><small>'.((int)$r['added']?'Added':'Changed').' '.e(date('M j, Y g:i A',strtotime((string)$r['updated_at']))).($r['name']?' · '.e($r['name']):'').'</small></li>';
   echo '</ul></section>';}
 }
+/** Import a level package, or download the template. */
+function ce_package_bar():void{
+ echo '<div class="ce-pkg"><div class="ce-pkg-txt"><b>'.icon('upload').'Level packages</b><span>A whole level in one ZIP file: lessons, card activities, pictures and right answers. Import one to make a new hidden level.</span></div>';
+ echo '<form method="post" enctype="multipart/form-data" class="ce-pkg-form">'.csrf_field().'<input type="hidden" name="action" value="ce_import"><label class="ce-file ce-file-big">'.icon('upload').'<span data-ce-fname>Choose a level package (.zip)</span><input type="file" name="package" accept=".zip,application/zip" required></label><button class="btn primary">'.icon('check').'Import the level</button></form>';
+ echo '<a class="btn" href="?page=content_export&amp;template=1">'.icon('download').'Download the template</a></div>';
+}
 function ce_lessons_list(int $lv):void{
  $grades=array_map(fn($r)=>$r['grade_level']===null?null:(int)$r['grade_level'],rows('SELECT DISTINCT grade_level FROM modules WHERE level_id=? ORDER BY grade_level',[$lv]));
  $graded=$grades&&$grades[0]!==null;$g=(int)($_GET['grade']??0);if($graded&&!in_array($g,$grades,true))$g=$grades[0];
  echo '<section class="card rs-card" id="ce-lessons"><div class="ws-hd"><h2>'.icon('book').'2. Choose a lesson</h2><span class="rs-sub">'.e(level_label($lv)).'</span></div>';
+ echo '<p class="ce-dl"><a class="btn small" href="?page=content_export&amp;level='.$lv.($graded?'&amp;grade='.$g:'').'">'.icon('download').'Download '.e(level_label($lv).($graded?' Grade '.$g:'')).' as a level package</a></p>';
  if($graded){echo '<div class="ce-chips" role="group" aria-label="Grade">';foreach($grades as $x)echo '<a class="ce-chip'.($x===$g?' on':'').'" href="'.ce_url(['level'=>$lv,'grade'=>$x]).'#ce-lessons"'.($x===$g?' aria-current="true"':'').'>Grade '.$x.'</a>';echo '</div>';}
  $ls=rows('SELECT l.*,m.level_id,m.grade_level,(SELECT COUNT(*) FROM activities a WHERE a.lesson_id=l.id) n,(SELECT COUNT(*) FROM activities a WHERE a.lesson_id=l.id AND a.published=0) hid,(SELECT COUNT(*) FROM activities a JOIN content_edits c ON c.activity_id=a.id WHERE a.lesson_id=l.id AND c.added=0) ch,(SELECT COUNT(*) FROM activities a JOIN content_edits c ON c.activity_id=a.id WHERE a.lesson_id=l.id AND c.added=1) ad FROM lessons l JOIN modules m ON m.id=l.module_id WHERE m.level_id=? AND '.($graded?'m.grade_level=?':'m.grade_level IS NULL').' ORDER BY l.position,l.id',$graded?[$lv,$g]:[$lv]);
  if(!$ls)echo '<p class="muted">No lessons yet. Add the first lesson below.</p>';
@@ -174,8 +183,17 @@ function ce_lesson_view(array $l):void{
   echo '<li><a href="'.ce_url(['activity'=>(int)$a['id']]).'"><b>'.(int)$a['position'].'. '.e($a['title']).'</b><small>'.e($set?count($set['cards']).' card'.(count($set['cards'])===1?'':'s'):(CE_TYPES[$a['type']]??$a['type'])).'</small>'.($e?'<span class="ce-tag">'.((int)$e['added']?'Added':'Changed').'</span>':'').(!(int)$a['published']?'<span class="ce-tag off">Hidden</span>':'').'</a></li>';}
  if($ph!=='')echo '</ul>';
  echo '</section>';
- /* add a new activity */
- echo '<section class="card rs-card" id="ce-add"><div class="ws-hd"><h2>'.icon('edit').'Add a new activity</h2><span class="rs-sub">It goes at the end of the part you choose</span></div>';
+ /* add a card activity: the same screens as Levels 2A to 7 */
+ echo '<section class="card rs-card ce-addcards" id="ce-add"><div class="ws-hd"><h2>'.icon('edit').'Add a card activity</h2><span class="ce-tag">Like Levels 2A to 7</span></div>';
+ echo '<p class="muted">Pupils answer one card at a time: read aloud to Max, tap a choice, write, type with letter keys or say it with Word Coach. BULIG checks each card, gives stars and shows the Victory screen. Teachers see the answers in Class results.</p>';
+ echo '<form method="post" class="ce-form">'.csrf_field().'<input type="hidden" name="action" value="ce_add_cards"><input type="hidden" name="lesson_id" value="'.$lid.'">';
+ echo '<div class="ce-row"><label>Title<input name="title" maxlength="255" required placeholder="Example: What does the sign say?"></label><label>Part of the lesson<select name="phase">';foreach(CE_PHASES as $k=>$t)echo '<option value="'.$k.'"'.($k==='learn'?' selected':'').'>'.e($t).'</option>';echo '</select></label></div>';
+ echo '<label>Directions<textarea name="instructions" rows="2" placeholder="Read each card. Answer the question on each card."></textarea></label>';
+ echo '<div class="ce-row"><label>Number of cards to start with<input type="number" name="cards" value="3" min="1" max="20"></label><label>XP reward<input type="number" name="xp" value="10" min="0" max="100"></label></div>';
+ echo '<label class="ce-check"><input type="checkbox" name="published" value="1" checked>Show to pupils now</label>';
+ echo '<div><button class="btn primary">'.icon('check').'Make the card activity</button></div></form></section>';
+ /* add a new activity (one screen) */
+ echo '<details class="card rs-card ce-addone"><summary class="ws-hd"><h2>'.icon('edit').'Add a one-screen activity</h2><span class="rs-sub">Read aloud, a question, multiple choice or type the answer</span></summary>';
  echo '<form method="post" enctype="multipart/form-data" class="ce-form">'.csrf_field().'<input type="hidden" name="action" value="ce_add"><input type="hidden" name="lesson_id" value="'.$lid.'">';
  echo '<div class="ce-row"><label>Part of the lesson<select name="phase">';foreach(CE_PHASES as $k=>$t)echo '<option value="'.$k.'"'.($k==='learn'?' selected':'').'>'.e($t).'</option>';echo '</select></label>';
  echo '<label>Kind of activity<select name="kind" data-ce-kind><option value="read">Read aloud (BULIG listens with Word Coach)</option><option value="open">Answer a question (the teacher checks)</option><option value="choice">Multiple choice (BULIG checks)</option><option value="exact">Type the answer (BULIG checks)</option></select></label></div>';
@@ -185,17 +203,18 @@ function ce_lesson_view(array $l):void{
  echo '<div class="ce-only" data-ce-for="choice exact"><label>Choices, one per line (multiple choice only)<textarea name="choices" rows="4" placeholder="cat&#10;hat&#10;bat"></textarea></label><label>The right answer (type it the same as the choice)<input name="right" maxlength="255"></label></div>';
  echo '<div class="ce-row"><label>XP reward<input type="number" name="xp" value="10" min="0" max="100"></label><label>Picture (optional)<input type="file" name="pic" accept="image/png,image/jpeg,image/webp"></label></div>';
  echo '<label class="ce-check"><input type="checkbox" name="published" value="1" checked>Show to pupils now</label>';
- echo '<button class="btn primary">'.icon('check').'Add the activity</button></form></section>';
+ echo '<button class="btn primary">'.icon('check').'Add the activity</button></form></details>';
 }
 function ce_activity_view(array $a):void{
  $lid=(int)$a['lesson_id'];$l=ce_lesson($lid);$lv=(int)$l['level_id'];$aid=(int)$a['id'];
- $set=ce_set($a);[$base,$bkeys]=ce_base($a);$keys=activity_key($a)??[];$e=ce_edit($aid);
+ $set=ce_set($a);[$base,$bkeys]=ce_base($a);$keys=activity_key($a)??[];$e=ce_edit($aid);$own=ce_own_raw($aid);
  echo hm_head('CONTENT · '.e(mb_strtoupper(level_label($lv))).' · '.e(mb_strtoupper(CE_PHASES[$a['phase']]??$a['phase'])),$a['title'],$set?'Pupils see these cards one at a time. Change the words, the pictures, the choices and the right answers, then tap Save changes.':'Change what pupils see and answer, then tap Save changes.');
  echo ce_crumbs([[level_label($lv).($l['grade_level']!==null?' · Grade '.(int)$l['grade_level']:''),ce_url(['level'=>$lv]+($l['grade_level']!==null?['grade'=>(int)$l['grade_level']]:[])).'#ce-lessons'],[ce_lesson_name($l),ce_url(['lesson'=>$lid])],[(int)$a['position'].'. '.$a['title'],'']]);
  if($e)echo '<p class="ce-note">'.icon('info').((int)$e['added']?'This activity was added by an administrator':'This activity has changes from the module').' · last saved '.e(date('M j, Y g:i A',strtotime((string)$e['updated_at']))).'.</p>';
  $done=(int)val("SELECT COUNT(*) FROM activity_completion WHERE activity_id=? AND status IN ('completed','approved')",[$aid]);
  if($done)echo '<p class="ce-note">'.icon('people').number_format($done).' pupil'.($done===1?' has':'s have').' answered this activity. Their saved answers stay; their answer reviews and class results use the words and right answers you save.</p>';
- echo '<form method="post" enctype="multipart/form-data" class="ce-form">'.csrf_field().'<input type="hidden" name="action" value="ce_save"><input type="hidden" name="aid" value="'.$aid.'">';
+ if($set)echo '<div class="ce-wrap"><div class="ce-main">';
+ echo '<form method="post" enctype="multipart/form-data" class="ce-form" id="ce-edit">'.csrf_field().'<input type="hidden" name="action" value="ce_save"><input type="hidden" name="aid" value="'.$aid.'">';
  /* details */
  echo '<section class="card rs-card"><div class="ws-hd"><h2>'.icon('edit').'Activity details</h2><span class="rs-sub">'.e($set?ce_kind_label($set['cards'][0]??[]).' · '.count($set['cards']).' card'.(count($set['cards'])===1?'':'s'):(CE_TYPES[$a['type']]??$a['type'])).'</span></div>';
  echo '<label>Title (in the lesson list)<input name="title" maxlength="255" required value="'.e($a['title']).'"></label>';
@@ -213,10 +232,22 @@ function ce_activity_view(array $a):void{
  echo '</section>';
  /* cards */
  if($set){
-  foreach($set['cards'] as $i=>$c){$n=$i+1;ce_card_fields($n,$c,$keys[$n]??null);}
+  if($own)ce_own_fields($a,$own,$keys);
+  else foreach($set['cards'] as $i=>$c){$n=$i+1;ce_card_fields($n,$c,$keys[$n]??null);}
  }
  echo '<div class="ce-save"><button class="btn primary">'.icon('check').'Save changes</button><a class="btn" href="'.ce_url(['lesson'=>$lid]).'">Cancel</a></div></form>';
  if($e&&!(int)$e['added'])echo '<form method="post" class="ce-reset">'.csrf_field().'<input type="hidden" name="action" value="ce_reset"><input type="hidden" name="aid" value="'.$aid.'"><label class="ce-check"><input type="checkbox" name="sure" value="1" required>Put back the module’s own words, pictures and answers for this activity.</label><button class="btn">'.icon('replay').'Reset to original</button></form>';
+ ce_copy_form($a);
+ if($set)echo '</div><aside class="ce-pv-side" data-ce-pv aria-label="Live preview"><div class="ce-pv-hd"><b>'.icon('eye').'Live preview</b><span>What pupils see. It changes as you type; nothing is saved until you click Save changes.</span></div><div class="ce-pv-phone"><iframe name="cepv" title="Live preview of the pupil screen" src="about:blank"></iframe></div><p class="ce-pv-tip">'.icon('info').'Click a card in the preview to jump to its box.</p></aside></div>';
+}
+/** "Copy this activity to another lesson": cards, pictures and right answers go with it. */
+function ce_copy_form(array $a):void{
+ $ls=ce_target_lessons();if(!$ls)return;
+ echo '<form method="post" class="card rs-card ce-form ce-copy">'.csrf_field().'<input type="hidden" name="action" value="ce_copy"><input type="hidden" name="aid" value="'.(int)$a['id'].'"><div class="ws-hd"><h2>'.icon('copy').'Copy this activity</h2><span class="rs-sub">Its cards, pictures and right answers go with it</span></div>';
+ echo '<div class="ce-row"><label>Copy into the lesson<select name="to_lesson">';$lv0=null;
+ foreach($ls as $l){$lv=(int)$l['level_id'];if($lv!==$lv0){if($lv0!==null)echo '</optgroup>';echo '<optgroup label="'.e(level_label($lv)).'">';$lv0=$lv;}echo '<option value="'.(int)$l['id'].'"'.((int)$l['id']===(int)$a['lesson_id']?' selected':'').'>'.e(($l['grade_level']!==null?'Grade '.(int)$l['grade_level'].' · ':'').ce_lesson_name($l)).'</option>';}
+ echo '</optgroup></select></label><label>Part of the lesson<select name="phase">';foreach(CE_PHASES as $k=>$t)echo '<option value="'.$k.'"'.($k===$a['phase']?' selected':'').'>'.e($t).'</option>';echo '</select></label></div>';
+ echo '<p class="muted">Lessons of Level 1 and of the new levels (Level 8 and later) take copies. The copy opens here so you can change it.</p><div><button class="btn">'.icon('copy').'Make a copy</button></div></form>';
 }
 function ce_question_fields(array $a):void{
  $q=one('SELECT * FROM questions WHERE activity_id=?',[(int)$a['id']]);if(!$q)return;
@@ -238,7 +269,7 @@ function ce_pictures_fields(array $a):void{
 }
 function ce_card_fields(int $n,array $c,?array $k):void{
  $m=isset($c['match'])&&is_array($c['match']);$cc=$m?$c['match']:$c;$text=(string)($cc['text']??'');$opts=!empty($c['ui']['opts']);
- echo '<section class="card rs-card ce-card"><div class="ws-hd"><h2>Card '.$n.'</h2><span class="rs-sub">'.e(ce_kind_label($c)).'</span></div>';
+ echo '<section class="card rs-card ce-card" id="card-'.$n.'" data-ce-n="'.$n.'"><div class="ws-hd"><h2>Card '.$n.'</h2><span class="rs-sub">'.e(ce_kind_label($c)).'</span></div>';
  echo '<label>'.($m?'Column A (one item per line)':'Words on the card').'<textarea name="t'.$n.'" rows="'.max(2,min(12,substr_count($text,"\n")+2)).'">'.e($text).'</textarea></label>';
  if(!$m){$say=(string)($c['speak']??$c['narration']??'');echo '<label>What BULIG reads aloud<textarea name="s'.$n.'" rows="'.max(2,min(6,intdiv(mb_strlen($say),90)+1)).'">'.e($say).'</textarea></label>';}
  $choices=array_values(array_map('strval',$cc['choices']??[]));
@@ -281,12 +312,16 @@ function ce_level_settings(int $lv,array $L):void{
 
 /* ---------- actions ---------- */
 function ce_action(string $action):never{
- $u=require_role('admin');if(!empty($_SESSION['pin_pending']))fail('Verify your admin PIN first.',403);
- if(!ce_can($u))fail('Only the Division Admin changes the modules and activities.',403);
+ $u=require_role('admin','studio');if(!empty($_SESSION['pin_pending']))fail('Verify your admin PIN first.',403);
+ if(!ce_can($u))fail('Only the Division Admin and the System Developer change the modules and activities.',403);
  if(!ce_ready())fail('Import 051_content_edits.sql first.');
  if($action==='ce_save')ce_save($u);
  if($action==='ce_reset')ce_reset($u);
  if($action==='ce_add')ce_add($u);
+ if($action==='ce_add_cards')ce_add_cards($u);
+ if($action==='ce_copy')ce_copy($u);
+ if($action==='ce_import')ce_import($u);
+ if($action==='ce_preview')ce_preview($u);
  if(in_array($action,['ce_level_add','ce_level_save','ce_lesson_add'],true))ce_level_action($action,$u);
  fail('Unknown action.');
 }
@@ -300,6 +335,11 @@ function ce_pics_after(array $imgs,string $rep,string $rm,string $add,bool $canA
 function ce_save(array $u):never{
  $aid=(int)($_POST['aid']??0);$a=one('SELECT * FROM activities WHERE id=?',[$aid]);if(!$a)fail('Activity not found.',404);
  $set=ce_set($a);[$base,$bkeys]=ce_base($a);$keys=activity_key($a)??[];$e=ce_edit($aid);
+ if(($own=ce_own_raw($aid))){$title=mb_substr(trim((string)($_POST['title']??'')),0,255);if($title==='')fail('Type a title for the activity.');
+  [$o,$nk]=ce_own_save($a,$own,$keys);
+  q('UPDATE activities SET title=?,instructions=?,prompt=?,narration=?,xp_reward=?,published=? WHERE id=?',[$title,$o['instruction'],(string)($o['cards'][0]['text']??$title),(string)($o['cards'][0]['text']??$title),max(0,min(100,(int)($_POST['xp']??$a['xp_reward']))),!empty($_POST['published'])?1:0,$aid]);
+  q('UPDATE content_edits SET cards=?,answer_key=?,updated_by=? WHERE activity_id=?',[json_encode(['own'=>$o],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),$nk?json_encode($nk,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES):null,(int)$u['id'],$aid]);
+  audit('content_edit','Activity #'.$aid.' '.mb_substr($title,0,80).' · cards');flash(!empty($_POST['addcard'])?'Saved. A new card is at the end.':'Saved. Pupils see the change the next time they open this activity.');go('?page=content&activity='.$aid.(!empty($_POST['addcard'])?'#card-'.count($o['cards']):''));}
  $title=mb_substr(trim((string)($_POST['title']??'')),0,255);if($title==='')fail('Type a title for the activity.');
  $upd=['title'=>$title,'xp_reward'=>max(0,min(100,(int)($_POST['xp']??$a['xp_reward']))),'published'=>!empty($_POST['published'])?1:0];
  $orig=$e['original']??null;if($orig===null&&!($e&&(int)$e['added']))$orig=ce_snapshot($a);

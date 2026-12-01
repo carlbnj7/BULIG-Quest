@@ -682,7 +682,7 @@ def test_friends(p):
     data = json.loads(m.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&#039;', "'")) if m else {}
     names = [f.get('name') for f in data.get('friends', [])]
     check('A pupil who has not met the friends gets the introduction: George first, then 13 friends (Jeepy last)', names[:1] == ['George'] and len(names) == 14 and names[-1] == 'Jeepy' and 'Bob' in names and 'Kai' in names and 'Sofie' in names and 'assets/friends' in text, names)
-    check('Claude the Protector gives a safety tip on the pupil Home page', 'class="cl-tip"' in text and 'claude-' in text)
+    check('The pupil Home page has no Claude safety tip box (v225)', 'class="cl-tip"' not in text)
     check('Today’s goal is simple: the ring, the goal and the button, without a character (v216)', 'goal-card' in text and 'class="rx-goal"' not in text)
     m = re.search(r'<meta name="bulig-tour" content="([^"]+)"', text)
     tour = json.loads(m.group(1).replace('&quot;', '"').replace('&amp;', '&')) if m else {}
@@ -830,14 +830,27 @@ def test_chat(acc):
     check('Empty messages are rejected', t.req('index.php', {'action': 'chat_send', 'csrf': t.token('?page=chat'), 'with': pid, 'body': '  '})[0] == 400)
     # panel revision (message safety): bad words in English, Filipino and Bisaya, links, phone numbers and accounts are not sent
     bad = ['yawa ka', 'Y4waaa', 'giatay', 'pisting yawa', 'buanga nimo', 'putang ina', 'add me fb: juan.cruz', 'text me 09171234567']
-    codes = [p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': b})[0] for b in bad]
+    wf_reset = lambda: q(f"DELETE FROM settings WHERE setting_key IN ('wf_strikes_{pid}','wf_lock_{pid}')")
+    codes = []
+    for b in bad:
+        wf_reset()
+        codes.append(p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': b}, accept_json=True)[0])
+    wf_reset()
     check('Message safety: a pupil’s bad words (also Bisaya forms like giatay, pisting yawa, buanga), accounts and phone numbers are not sent',
           all(c == 400 for c in codes) and q("SELECT COUNT(*) FROM chat_messages WHERE body IN ('" + "','".join(bad) + "')") == '0', str(codes))
     check('Message safety: each blocked try is saved in the Activity log', int(q("SELECT COUNT(*) FROM audit_log WHERE action='message_blocked'") or 0) >= len(bad))
     p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'Maayong buntag, maam! Patay na ang tanom.'})
     check('Message safety: kind Bisaya words are sent (patay is not read as atay)', q("SELECT COUNT(*) FROM chat_messages WHERE body='Maayong buntag, maam! Patay na ang tanom.'") == '1')
     a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': 'kalaw-ay', 'wf_allow': ''})
-    check('Message safety: the Division Admin adds a word in Settings and pupils cannot send it', p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'kalaw-ay ka'})[0] == 400)
+    check('Message safety: the Division Admin adds a word in Settings and pupils cannot send it', p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'kalaw-ay ka'}, accept_json=True)[0] == 400)
+    wf_reset()
+    q(f"INSERT INTO pupil_xp(pupil_id,total) VALUES({pid},50) ON DUPLICATE KEY UPDATE total=50")
+    r3 = [p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'gago ka'}, accept_json=True) for _ in range(3)]
+    check('Chat warnings (v225): warnings 1 and 2 are counted, the 3rd takes 10 XP and pauses chat for 5 minutes',
+          all(x[0] == 400 for x in r3) and '"n":1' in r3[0][2] and '"n":2' in r3[1][2] and '"lock":300' in r3[2][2] and q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}') == '40', str([x[2][:120] for x in r3]))
+    lk = p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'Hello teacher'}, accept_json=True)
+    check('Chat warnings (v225): during the pause even a kind message is not sent', lk[0] == 429 and q("SELECT COUNT(*) FROM chat_messages WHERE body='Hello teacher'") == '0')
+    wf_reset()
     a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': '', 'wf_allow': ''})
     n = int(q(f'SELECT COUNT(*) FROM teacher_pupils t JOIN users u ON u.id=t.pupil_id AND u.active=1 WHERE t.teacher_id={tid}'))
     t.req('index.php', {'action': 'chat_class', 'csrf': t.token('?page=chat&class=1'), 'section': 0, 'body': 'Good morning, class!'})
@@ -1038,7 +1051,7 @@ def test_roles(acc):
     _, _, dv = t.req('?page=dashboard')
     check('The District Supervisor gets the view-only dashboard with schools compared', 'mon-head' in dv and 'view only' in dv.lower() and 'mon-cmp' in dv and 'page=cleanup' not in dv)
     _, _, ad = a.req('?page=dashboard')
-    check('The Division Admin dashboard shows the accounts they manage and the area', 'accounts you manage' in ad.lower() and 'Municipal Admin' in ad and 'mon-cmp' in ad and 'mon-badge' not in ad, ad[:300])
+    check('The Division Admin dashboard shows the area (v223 panel demo hides the Organization card)', 'mon-cmp' in ad and 'mon-badge' not in ad, ad[:300])
     check('The Get my ID button is gone (IDs never change)', a.req('index.php', {'action': 'org_my_id', 'csrf': a.token('?page=dashboard')})[0] == 403)
     check('Admin tools keep the old admin home', 'Needs You Today' in a.req('?page=dashboard&tools=1')[2] or 'needs you today' in a.req('?page=dashboard&tools=1')[2].lower())
     check('The District Supervisor views but cannot change anything', t.req('?page=org')[0] == 200 and t.req('index.php', {'action': 'org_school_district', 'school': sid, 'district': d1, 'csrf': t.token('?page=org')})[0] == 403)
@@ -1081,7 +1094,7 @@ def test_whats_new(p):
     _, _, text = p.req('?page=dashboard&whatsnew=1')
     check('The bell link opens the popup again', 'data-wn' in text)
     _, _, text = Client().req('?page=login&role=pupil')
-    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v221"' in text and 'bulig quest has a new update!' in text.lower() and ' hidden ' in text)
+    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v225"' in text and 'bulig quest has a new update!' in text.lower() and ' hidden ' in text)
 
 
 def test_notifications(p):
@@ -1456,7 +1469,7 @@ def test_schools(a, acc):
     _, _, tl = a.req('?page=accounts')
     _, _, ta = a.req('?page=add_teachers')
     check('Add teachers is a tab of the Teachers page, not a separate menu item',
-          'tt-tabs' in tl and 'tt-tabs' in ta and 'your teaching team.' in ta.lower() and 'add one teacher' in ta.lower() and 'nav-add_teachers' not in tl and '>add teachers</span>' not in tl.lower())
+          'tt-tabs' in tl and 'tt-tabs' in ta and 'your teaching team' in ta.lower() and 'add one teacher' in ta.lower() and 'nav-add_teachers' not in tl and '>add teachers</span>' not in tl.lower())
     _, _, grid = a.req('?page=add_teachers&mode=many')
     check('Add many teachers has the two ways: Type the list and Upload a file', 'data-who="teacher"' in grid and 'how=file' in grid and 'name="t[grade][0]"' in grid)
     typed = {'action': 'timport_typed', 'school_id': two, 'csrf': a.token('?page=add_teachers&mode=many'),

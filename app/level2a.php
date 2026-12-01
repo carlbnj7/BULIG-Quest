@@ -11,7 +11,7 @@ require_once __DIR__.'/activity_module_fixes.php';
 function l2a_ui():array{static $u=null;if($u===null){$u=['lessons'=>[],'pages'=>[]];foreach(['2a','2b'] as $k){$f=__DIR__.'/../database/level'.$k.'-ui.json';$j=is_file($f)?(json_decode((string)file_get_contents($f),true)?:[]):[];$u['lessons']+=$j['lessons']??[];foreach($j['pages']??[] as $pk=>$pv)$u['pages'][$k.':'.$pk]=$pv;}}return $u;}
 function l2a_is(int $lid):bool{return in_array(lesson_level($lid),[2,3,4,9],true);}
 function l2a_lesson_info(int $lid):?array{return l2a_ui()['lessons'][(string)$lid]??null;}
-function l2a_code(int $level):string{return $level===8?'7':($level===7?'6':($level===6?'5':($level===5?'4':($level===9?'3B':($level===4?'3A':($level===3?'2B':'2A'))))));}
+function l2a_code(int $level):string{if($level===1)return '1';if(function_exists('studio_level')&&($sl=studio_level($level)))return preg_replace('~^Level\s+~','',level_label($level));return $level===8?'7':($level===7?'6':($level===6?'5':($level===5?'4':($level===9?'3B':($level===4?'3A':($level===3?'2B':'2A'))))));}
 function l2a_key(array $a):string{$k=(lesson_level((int)$a['lesson_id'])===3?'2b':'2a').':'.(int)$a['source_page'];if($k==='2b:42'&&level2_activity_context($a)&&(int)level2_activity_context($a)['position']===12)$k.=':continuation';return $k;}
 /* v206: pictures instead of drawing. Every card that asked the pupil to draw is answered by tapping pictures
    (database/draw-picks.json): the right picture(s) are in the answer key, so BULIG checks it at once. */
@@ -20,7 +20,7 @@ function draw_pick_of(array $a,int $n):?array{$id=function_exists('activity_key_
 /** The pictures of an activity's drawing cards (saved for offline use too). */
 function draw_picks_srcs(array $a):array{$id=function_exists('activity_key_id')?activity_key_id($a):null;if(!$id)return [];$out=[];foreach(draw_picks() as $k=>$c)if(str_starts_with($k,$id.'|'))foreach($c['images']??[] as $im)$out[]=$im['src'];return $out;}
 /** Panel revision (dynamic content): the Administrator's changes (app/content_editor.php) are laid over the module's cards. Activities the Administrator added have no module cards. */
-function l2a_set(array $a):?array{if(function_exists('ce_added')&&ce_added($a))return null;$s=l2a_set_base($a);return function_exists('ce_apply_set')?ce_apply_set($a,$s):$s;}
+function l2a_set(array $a):?array{if(function_exists('ce_added')&&ce_added($a))return function_exists('ce_own_set')?ce_own_set($a):null;$s=l2a_set_base($a);return function_exists('ce_apply_set')?ce_apply_set($a,$s):$s;}
 function l2a_set_base(array $a):?array{static $c=[];$id=(int)($a['id']??0);if($id&&array_key_exists($id,$c))return $c[$id];$s=l2a_set_raw($a);
  /* v206: directions written for the teacher are reworded for the pupil (app/reading_support.php) */
  if($s&&function_exists('pupil_wording')){foreach(['instruction','narration'] as $f)if(isset($s[$f])&&is_string($s[$f]))$s[$f]=pupil_wording($s[$f]);
