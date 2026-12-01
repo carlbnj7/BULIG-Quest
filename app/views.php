@@ -137,6 +137,7 @@ function lesson_view(array $u):void{
  if(function_exists('done_scores_repair'))done_scores_repair();
  $pid=(int)$u['id'];$lid=(int)($_GET['id']??1);$off=offline_view($pid,$lid);if(!$off&&!lesson_available($pid,$lid))fail(function_exists('lesson_cycle_opens')&&($op=lesson_cycle_opens($lid))?'This lesson opens '.schedule_date_label($op).'. Your class starts it together.':'This lesson is not available yet.',403);$lesson=one('SELECT * FROM lessons WHERE id=?',[$lid]);$all=activities($lid,$pid);$aid=(int)($_GET['activity']??0);$chosen=null;
  if($aid){if(!$off)allowed_activity($pid,$aid);foreach($all as $item)if((int)$item['id']===$aid)$chosen=$item;if(!$chosen)fail('Activity does not belong to this lesson.',404);}else foreach($all as $item)if(!completion_ok($item)){$chosen=$item;break;}
+ if($chosen)$GLOBALS['bulig_cur_activity']=(int)$chosen['id'];   // v226 the camera at checkpoints also finds the activity opened by Continue (no activity in the address)
  $done=count(array_filter($all,fn($a)=>completion_ok($a)));$finished=(bool)val('SELECT completed_at FROM pupil_progress WHERE pupil_id=? AND lesson_id=?',[$pid,$lid]);
  /* Level 1 is oral: its own clean screens (lesson start, speak, do, pair, draw, read). */
  $pick=!$aid&&isset($_GET['pick'])&&lesson_is_skipped($pid,$lid);

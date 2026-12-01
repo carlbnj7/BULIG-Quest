@@ -1051,7 +1051,7 @@ def test_roles(acc):
     _, _, dv = t.req('?page=dashboard')
     check('The District Supervisor gets the view-only dashboard with schools compared', 'mon-head' in dv and 'view only' in dv.lower() and 'mon-cmp' in dv and 'page=cleanup' not in dv)
     _, _, ad = a.req('?page=dashboard')
-    check('The Division Admin dashboard shows the area (v223 panel demo hides the Organization card)', 'mon-cmp' in ad and 'mon-badge' not in ad, ad[:300])
+    check('The Division Admin dashboard shows the accounts they manage and the area', 'accounts you manage' in ad.lower() and 'Municipal Admin' in ad and 'mon-cmp' in ad and 'mon-badge' not in ad, ad[:300])
     check('The Get my ID button is gone (IDs never change)', a.req('index.php', {'action': 'org_my_id', 'csrf': a.token('?page=dashboard')})[0] == 403)
     check('Admin tools keep the old admin home', 'Needs You Today' in a.req('?page=dashboard&tools=1')[2] or 'needs you today' in a.req('?page=dashboard&tools=1')[2].lower())
     check('The District Supervisor views but cannot change anything', t.req('?page=org')[0] == 200 and t.req('index.php', {'action': 'org_school_district', 'school': sid, 'district': d1, 'csrf': t.token('?page=org')})[0] == 403)

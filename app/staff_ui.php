@@ -20,7 +20,7 @@
      growth       Reading growth (Teacher menu)
      errors       the Recent errors card on the Administrator Home (the System Developer still sees it on the Update check)
    To bring one back, delete its name from the list. To bring all back, make it [] . Then upload this file. */
-const DEMO_HIDDEN_PAGES=['org','admin_passes','bugs','bug_report','week_plan','groups','growth','errors'];
+const DEMO_HIDDEN_PAGES=[];   // v226e everything is shown again (the v223 panel demo list was emptied)
 function demo_hidden(string $page):bool{return in_array($page,DEMO_HIDDEN_PAGES,true);}
 function staff_nav_list(array $u):array{
  $l=array_values(array_filter(staff_nav_list_all($u),fn($x)=>!demo_hidden((string)$x[0])));   // v223 panel demo

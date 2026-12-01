@@ -1,6 +1,9 @@
 /* Video at checkpoints (pupil). Shown only when the page has <meta name="bulig-cpv"> (teacher turned it on and the parent agreed).
    The pupil taps Start camera, reads, and the short video (up to 1 minute, small size) is sent with the answer.
    No camera or no permission: the pupil reads with the voice recorder as before. Offline: the video waits with the answer. */
+/* v226d Test as Pupil: a yellow note says why the camera is off at this checkpoint */
+(()=>{const off=document.querySelector('meta[name="bulig-cpv-off"]');if(!off)return;const form=[...document.querySelectorAll('form')].find(f=>f.querySelector('[name="activity_id"]'));if(!form)return;
+ const n=document.createElement('p');n.className='cpv-why';n.setAttribute('role','note');n.textContent='Video at checkpoints is not shown here. '+off.content;form.insertBefore(n,form.firstElementChild);})();
 (()=>{const meta=document.querySelector('meta[name="bulig-cpv"]');if(!meta)return;
  const form=[...document.querySelectorAll('form')].find(f=>f.querySelector('[name="activity_id"]'));if(!form)return;
  const MAX=Math.max(10,Math.min(120,+meta.content||60)),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);

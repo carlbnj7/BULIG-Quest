@@ -98,3 +98,6 @@ html.dark body.activity-page .activity-header{background:linear-gradient(90deg,#
 @media(max-width:420px){.wf-pop-box{flex-direction:column;align-items:center;text-align:center}.wf-pop-box img{width:96px;margin:0}.wf-pop-tx{align-items:center}.wf-pop-tx .btn{align-self:center}}
 form.mc-send.wf-locked textarea{background:#f3f4f6!important;cursor:not-allowed}
 
+/* Reading Board on PC: Toby stands beside the page, not on top of the ladder */
+@media(min-width:741px){body.view-board .fs-float{display:none}}
+.cpv-why{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#fff8de;border:2px dashed #e0a800;color:#5c4400;font-weight:600;font-size:.9rem;line-height:1.4}

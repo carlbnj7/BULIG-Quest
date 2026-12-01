@@ -944,9 +944,9 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
    parts.forEach((p,j)=>{let bx,by,bw,bh;if(wide||np===1){bw=(pw-(np-1)*12)/np;bx=px+j*(bw+12);by=y+8;bh=TH-16;}else{bw=pw;bx=px;bh=(TH-20)/2;by=y+8+j*(bh+4);}
     const half=!wide&&np>1,R=wide?(np>1?22:26):(half?14:19),dcx=bx+R+(wide?14:9),dcy=by+bh/2-(half?0:(wide?4:6));
     const rk=wide?1:(half?.62:.78),rx=bx+bw-(wide?40:(half?20:26)),ry=by+bh/2-(wide?8:(half?2:8));
-    const tx=dcx+R+(wide?14:8),room=rx-(wide?34:(half?18:20))-tx,full=(p.k?p.k+' · ':'')+p.t,maxL=half?2:(wide?2:4),base=wide?(np>1?19:22):(half?13:15);let fs=base,lines=wrap(full,Math.floor(room/(fs*.56)));while(lines.length>maxL&&fs>(wide?14:11)){fs-=.5;lines=wrap(full,Math.floor(room/(fs*.56)));}
+    const tx=dcx+R+(wide?14:8),room=rx-(wide?34:(half?18:20))-tx,full=(p.k?p.k+' · ':'')+p.t,maxL=half?2:(wide?1:4),base=wide?(np>1?17:19):(half?13:15);let fs=base,lines=wrap(full,Math.floor(room/(fs*.56)));while(lines.length>maxL&&fs>(wide?12:11)){fs-=.5;lines=wrap(full,Math.floor(room/(fs*.56)));}
     const sub=p.s==='done'?(wide?(p.note||'Finished'):(p.short||'Finished')):p.s==='cur'?(p.sub?(wide?p.sub:(p.subshort||p.sub)):(wide?`You are here · ${p.pct}% done`:`${p.pct}% done`)):p.s==='skip'?(wide?(p.note||'Started higher'):(p.short||'Started higher')):'Locked';
-    const tl=lines.slice(0,maxL),lh=fs*1.18,ty=by+bh/2-((tl.length-1)*lh)/2+(half?fs*.35:-(wide?4:4));
+    const tl=lines.slice(0,maxL),lh=fs*1.18,ty=by+bh/2-((tl.length-1)*lh)/2+(half?fs*.35:(wide?-2:-4));
     const lab=`Level ${p.k||t.n}: ${p.t}. ${p.s==='done'?(p.note||'Finished'):p.s==='cur'?'You are here, '+p.pct+'% done':p.s==='skip'?(p.note||'Started higher'):'Locked'}`;
     s+=`<a class="lb-sign lb-${p.s}"${p.h?` href="${esc(p.h)}"`:' tabindex="0" role="button"'} aria-label="${esc(lab)}"><rect x="${bx}" y="${by+3}" width="${bw}" height="${bh}" rx="${wide?16:12}" fill="#000" opacity=".08"/><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${wide?16:12}" fill="#fff" stroke="${p.s==='cur'?'#f6c02c':p.s==='lock'?'#e2e6df':col[0]}" stroke-width="${p.s==='cur'?3:2}"/>`
      +disc(dcx,dcy,R,p.s,p.k||String(t.n))

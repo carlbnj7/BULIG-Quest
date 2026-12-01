@@ -23,10 +23,21 @@ function cpv_allowed(int $pid,?array $a):bool{
  return false;
 }
 /** <meta> for the activity page; assets/cpv.js shows the camera only when this is present. */
+/** v226d Test as Pupil: why the camera is not shown (so the teacher can fix it). '' when it is shown or not a checkpoint. */
+function cpv_why_not(int $pid,?array $a):string{
+ if(!$a||!in_array((string)($a['phase']??''),['pre','post'],true))return '';
+ if(!cpv_ready())return 'The database part is missing: ask the administrator to import 052_checkpoint_video.sql.';
+ if(function_exists('is_tester')&&is_tester($pid)){$dev=(int)(val('SELECT dev_id FROM studio_testers WHERE pupil_id=?',[$pid])?:0);
+  if(!$dev||!cpv_teacher_on($dev))return 'Your Video at checkpoints switch is off. Turn it on in Verify Readings › Video at checkpoints, then Save.';}
+ return '';
+}
 function cpv_meta(?array $u):string{
- if(!$u||(($u['role']??'')!=='pupil'&&!(function_exists('is_tester')&&is_tester((int)$u['id'])))||($_GET['page']??'')!=='lesson'||empty($_GET['activity'])||!cpv_ready())return '';
- try{$a=one('SELECT id,phase FROM activities WHERE id=?',[(int)$_GET['activity']]);}catch(Throwable $e){return '';}
- return cpv_allowed((int)$u['id'],$a)?'<meta name="bulig-cpv" content="60"><script defer src="'.asset_url('cpv.js').'"></script>':'';
+ if(!$u||(($u['role']??'')!=='pupil'&&!(function_exists('is_tester')&&is_tester((int)$u['id'])))||($_GET['page']??'')!=='lesson')return '';
+ $aid=(int)($_GET['activity']??0)?:(int)($GLOBALS['bulig_cur_activity']??0);if(!$aid)return '';
+ try{$a=one('SELECT id,phase FROM activities WHERE id=?',[$aid]);}catch(Throwable $e){return '';}
+ if(cpv_allowed((int)$u['id'],$a))return '<meta name="bulig-cpv" content="60"><script defer src="'.asset_url('cpv.js').'"></script>';
+ if(function_exists('is_tester')&&is_tester((int)$u['id'])&&($w=cpv_why_not((int)$u['id'],$a))!=='')return '<meta name="bulig-cpv-off" content="'.e($w).'"><script defer src="'.asset_url('cpv.js').'"></script>';
+ return '';
 }
 
 /** Called after the answer is saved (same transaction). A missing or bad video never stops the answer. */
