@@ -478,6 +478,7 @@ def run_pages(acc):
     test_roles(acc)
     test_bug_workflow(acc)
     test_reading_verification(acc)
+    test_checkpoint_video(acc)
 
 
 def jget(text):
@@ -1812,6 +1813,40 @@ def test_reading_verification(acc):
     check('Sending the same batch again verifies nothing twice',q(f"SELECT COUNT(*) FROM response_history WHERE completion_id={cid} AND status='verified'")==q(f"SELECT COUNT(*) FROM reading_verifications WHERE completion_id={cid} AND state='verified'"))
     check('A pupil cannot send Verify All Readings',p.req('index.php',dict(batch,csrf=p.token()))[0]==403)
     check('An empty batch is refused',t.req('index.php',{'action':'reading_verify_batch','csrf':t.token('?page=reading_reviews')})[0]==400)
+
+def test_checkpoint_video(acc):
+    """v227 Checkpoint video: sent with the answer, and the teacher is told when the camera was off."""
+    import base64
+    section('Checkpoint video')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    p,t=Client(),Client()
+    p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw']);t.login('teacher',acc['teacher']['id'],acc['teacher']['pw'])
+    pid=int(acc['pupil1']['uid']);tid=int(q("SELECT id FROM users WHERE public_id='T2099001'"))
+    q(f"INSERT INTO settings(setting_key,setting_value) VALUES('cpv_on_{tid}','1') ON DUPLICATE KEY UPDATE setting_value='1'")
+    q(f"INSERT IGNORE INTO video_consent(pupil_id,teacher_id) VALUES({pid},{tid})")
+    level=int(q(f'SELECT level_id FROM pupil_level_assignments WHERE pupil_id={pid}') or 1)
+    mod=q(f'SELECT id FROM modules WHERE level_id={level} ORDER BY grade_level IS NOT NULL,grade_level LIMIT 1')
+    grade=q(f'SELECT COALESCE(grade_level,1) FROM modules WHERE id={mod}');q(f'UPDATE pupils SET grade_level={grade} WHERE user_id={pid}')
+    aids=[]
+    q(f"INSERT INTO lessons(module_id,position,title,objectives,teacher_guide,source_pages) VALUES({mod},-20002,'Video test','','','[]')")
+    lid=q('SELECT MAX(id) FROM lessons')
+    for k in range(2):
+        q(f"INSERT INTO activities(lesson_id,phase,position,title,type,instructions,prompt,narration,expected_text,xp_reward,source_page,source_excerpt,response_mode) VALUES({lid},'pre',{k+1},'Read cat','reading','Read aloud.','cat','','cat',10,99999,'','answer')")
+        aids.append((lid,q('SELECT MAX(id) FROM activities')))
+    status,_url,text=p.req(f'?page=lesson&id={aids[0][0]}&activity={aids[0][1]}&go=1')
+    import re as _re
+    check('The checkpoint page opens the camera window by itself',status==200 and 'name="bulig-cpv"' in text and 'assets/cpv' in text,str(status)+' '+_url+' '+str(_re.findall(r'name="activity_id" value="\d+"|bulig-cpv[^>]*|<title>[^<]*',text)))
+    video='data:video/webm;codecs=vp8;base64,'+base64.b64encode(bytes.fromhex('1a45dfa3')+bytes(3000)).decode()
+    base={'action':'submit','response':'(voice recording) said: cat','heard':'1','transcript':'cat','csrf':p.token()}
+    status,_,text=p.req('index.php',dict(base,activity_id=aids[0][1],cp_video=video,cp_video_secs='5'),accept_json=True)
+    cid=q(f'SELECT id FROM activity_completion WHERE pupil_id={pid} AND activity_id={aids[0][1]}')
+    check('A checkpoint video is saved with the answer',status==200 and bool(cid) and q(f'SELECT secs FROM checkpoint_videos WHERE completion_id={cid}')=='5',text[:160])
+    audio='data:audio/webm;base64,'+base64.b64encode(bytes.fromhex('1a45dfa3')+bytes(1000)).decode()
+    status,_,text=p.req('index.php',dict(base,activity_id=aids[1][1],cp_video='',cp_video_off='1',secs='2',**{'wc[0]':'100|','coach_audio[0]':audio},csrf=p.token()),accept_json=True)
+    cid2=q(f'SELECT id FROM activity_completion WHERE pupil_id={pid} AND activity_id={aids[1][1]}')
+    check('When the camera was off, the answer is still saved and marked "no video"',status==200 and bool(cid2) and bool(q(f"SELECT 1 FROM settings WHERE setting_key='cpv_off_{cid2}'")),text[:160])
+    _,_,page=t.req('?page=reading_reviews')
+    check('The teacher sees the video and the "No video" note',('page=cp_video' in page) and ('The camera was off or not allowed' in page),f"video {'page=cp_video' in page} off {'The camera was off' in page} rv {q(f'SELECT completion_id,state FROM reading_verifications WHERE completion_id IN ({cid},{cid2})')}")
 
 def main():
     os.chdir(ROOT)

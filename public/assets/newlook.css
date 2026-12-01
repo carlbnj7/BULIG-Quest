@@ -10,7 +10,7 @@ body.workspace:not(.demo-page) .sidebar,html:not(.lg-lite) body.workspace:not(.d
 
 /* 2. Lessons. The sky sits on its own fixed layer, so scrolling does not repaint it (no lag). */
 body.activity-page:not(.demo-page){background:transparent!important}
-body.activity-page:not(.demo-page)::before{content:"";position:fixed;inset:0;z-index:-1;background:#d9f2fb url(images/sky/lesson-world.svg) center bottom/cover no-repeat;pointer-events:none;transform:translateZ(0)}
+body.activity-page:not(.demo-page)::before{content:"";position:fixed;inset:0;top:0!important;bottom:0!important;height:auto!important;width:auto!important;z-index:-1;background:#d9f2fb url(images/sky/lesson-world.svg) center bottom/cover no-repeat;pointer-events:none;transform:translateZ(0)}
 body.activity-page:not(.demo-page) .l1-app,body.activity-page:not(.demo-page) .l1-main,body.activity-page:not(.demo-page) .activity-main{background:transparent!important}
 html.dark body.activity-page:not(.demo-page){background:transparent!important}
 html.dark body.activity-page:not(.demo-page)::before{background:linear-gradient(#101c46,#2c3c86 55%,#1d3f28)}
@@ -20,8 +20,6 @@ body.activity-page .l1-tag,body.activity-page .l1-mtag{background:#fff!important
 body.activity-page .l1-tag::before{content:"\2605";color:#f6c945;margin-right:6px;-webkit-text-stroke:.6px #c99a1c}
 /* Answer and content cards */
 body.activity-page .l1-card,body.activity-page .l2-card,body.activity-page .l4-card,body.activity-page .l1-rec,body.activity-page .photo-panel,body.activity-page .fluency-passage,body.activity-page .match-board,body.activity-page .l1-howto,body.activity-page .rl-block{background:linear-gradient(#fff,#fbfbf4)!important;border:2.5px solid var(--nl-ink)!important;box-shadow:var(--nl-sh)!important;border-radius:22px!important}
-/* Pictures in a white frame */
-body.activity-page .l1-pic img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l2-pic img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l1-pics img:not([src*="characters/"]):not([src*="friends/"]),body.activity-page .l2-pics img:not([src*="characters/"]):not([src*="friends/"]){border:3px solid #fff!important;outline:2.5px solid var(--nl-ink);box-shadow:0 5px 0 var(--nl-ink)!important;border-radius:18px!important}
 /* Dark mode: keep the cards readable */
 html.dark body.activity-page .l1-card,html.dark body.activity-page .l2-card,html.dark body.activity-page .l4-card,html.dark body.activity-page .l1-rec,html.dark body.activity-page .photo-panel,html.dark body.activity-page .fluency-passage,html.dark body.activity-page .match-board{background:var(--sf)!important;color:var(--tx)!important}
 html.dark body.activity-page .l1-q,html.dark body.activity-page .l2-dir,html.dark body.activity-page .l4-dir{background:linear-gradient(170deg,#2a2616,#3a3216)!important;color:var(--tx)}
@@ -101,3 +99,56 @@ form.mc-send.wf-locked textarea{background:#f3f4f6!important;cursor:not-allowed}
 /* Reading Board on PC: Toby stands beside the page, not on top of the ladder */
 @media(min-width:741px){body.view-board .fs-float{display:none}}
 .cpv-why{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#fff8de;border:2px dashed #e0a800;color:#5c4400;font-weight:600;font-size:.9rem;line-height:1.4}
+/* v227 My reading board: the same panel as My road map (title, buttons and progress bar in one card, the ladder inside it) */
+.lb-panel .jy-head h1{margin:2px 0 4px;font-size:clamp(1.45rem,2.4vw,1.9rem)}
+.lb-panel .lb-now{margin:0 0 6px;color:var(--muted,#5f6f63);font-size:.92rem}
+.lb-panel .lb-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;font-size:.9rem;border-radius:999px;background:linear-gradient(#fff8dc,#ffeeb0);border:2px solid #f2cf5b;color:#0c4d20;font-weight:700;white-space:nowrap}
+.lb-panel .lb-chip svg{width:18px;height:18px;color:#e0a800}
+.lb-panel .lb-card{margin-top:4px;border:0;border-radius:22px;box-shadow:none}
+html.dark .lb-panel .lb-chip{background:#2a2616;border-color:#6b5a1c;color:#ffe48a}
+/* v227 Wide screens: the lesson world picture is tall, so a wide screen shows the sky and hills part of it (not only the grass) */
+@media (min-aspect-ratio:5/4){body.activity-page:not(.demo-page)::before{background-position:center 58%}}
+/* v227 Checkpoint camera in a small video-call window at the bottom left (opens by itself; the pupil can make it smaller) */
+.cpv-pip{position:fixed;left:16px;bottom:16px;z-index:60;width:212px;padding:8px;border-radius:22px;background:#fff;border:2.5px solid #0c4d20;box-shadow:0 5px 0 #0c4d20,0 14px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:6px;font-family:inherit}
+.cpv-pv{position:relative;aspect-ratio:4/3;border-radius:15px;overflow:hidden;background:#1d2b1f}
+.cpv-pv video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.cpv-wait{position:absolute;inset:0;display:grid;place-items:center;color:#cfe9d4}
+.cpv-wait svg{width:34px;height:34px}
+.cpv-pip.cpv-live .cpv-wait{display:none}
+.cpv-pip.cpv-saved .cpv-wait{background:#1d7a3c;color:#fff}
+.cpv-pip .cpv-rec{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.62);color:#fff;font:700 12px/1 inherit;border-radius:99px;padding:5px 9px;display:flex;gap:6px;align-items:center}
+.cpv-pip .cpv-rec i{width:9px;height:9px;border-radius:50%;background:#ff4b3e;box-shadow:0 0 0 3px rgba(255,75,62,.35);animation:cpv-blink 1.2s infinite}
+@keyframes cpv-blink{50%{opacity:.35}}
+.cpv-size{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0c4d20;display:grid;place-items:center;cursor:pointer;padding:0}
+.cpv-msg{margin:0;font-size:12px;line-height:1.3;font-weight:600;color:#30463a;text-align:center}
+.cpv-pip .cpv-priv{position:static;transform:none;align-self:center;background:#eef7ea;color:#0b5a23;font-size:10.5px;padding:3px 9px;border-radius:99px;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.cpv-on{min-height:38px;border:0;border-radius:99px;background:#1d6b2f;color:#fff;font:inherit;font-weight:700;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;cursor:pointer}
+.cpv-pip.cpv-offl{border-color:#c2410c;box-shadow:0 5px 0 #c2410c,0 14px 30px rgba(0,0,0,.22)}
+.cpv-pip.cpv-offl .cpv-msg{color:#7c2d12}
+/* smaller: only the picture, as a round bubble that keeps recording */
+.cpv-pip.cpv-mini{width:96px;padding:4px;border-radius:50%}
+.cpv-pip.cpv-mini .cpv-pv{aspect-ratio:1;border-radius:50%}
+.cpv-pip.cpv-mini .cpv-msg,.cpv-pip.cpv-mini .cpv-priv,.cpv-pip.cpv-mini .cpv-on{display:none}
+.cpv-pip.cpv-mini .cpv-rec{top:auto;bottom:6px;left:50%;transform:translateX(-50%);padding:4px 7px;font-size:10px}
+.cpv-pip.cpv-mini .cpv-size{top:2px;right:2px;width:26px;height:26px}
+@media(max-width:740px){.cpv-pip{width:150px;left:10px;padding:6px;border-radius:18px}.cpv-msg{font-size:11px}.cpv-pip .cpv-priv{display:none}}
+@media(prefers-reduced-motion:reduce){.cpv-pip .cpv-rec i{animation:none}}
+html.dark .cpv-pip{background:#13261a;border-color:#6fdc86}html.dark .cpv-msg{color:#d7efdc}
+.cpv-player.cpv-none{padding:12px 14px;border-radius:14px;background:#fff4ed;border:2px dashed #e8a37f}
+.cpv-player.cpv-none h3{color:#9a3412}
+/* v227 Pupil pages use the same panel as My road map: the whole page sits in one white card with the yellow top edge.
+   (Overview, My lessons and My reading board already have their own panels.) Cards inside get a light outline. */
+body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
+body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
+html.dark body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main .card{border-color:rgba(255,255,255,.1)!important}
+@media(max-width:740px){body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{margin:10px 10px 16px;padding:16px 14px 18px}}
+body.role-pupil.view-calendar .main .pf-cal-panel{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.role-pupil.view-calendar .main .pf-cal-panel{border-color:rgba(255,255,255,.1)!important}
+/* v227 Teachers and administrators: every page sits in the same panel as the pupil's road map (one white card with the yellow
+   top edge), so the layout looks cleaner. Cards inside get a light outline. */
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main .card{border-color:rgba(255,255,255,.1)!important}
+@media(max-width:740px){body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{margin:10px 10px 16px;padding:16px 14px 18px}}

@@ -9,7 +9,15 @@
 
 const CPV_DAYS=30;
 const CPV_MAX_BYTES=12000000;
-function cpv_ready():bool{static $ok=null;if($ok===null){try{$ok=(bool)one("SHOW TABLES LIKE 'checkpoint_videos'")&&(bool)one("SHOW TABLES LIKE 'video_consent'");}catch(Throwable $e){$ok=false;}}return $ok;}
+function cpv_ready():bool{static $ok=null;if($ok===null){try{$ok=(bool)one("SHOW TABLES LIKE 'checkpoint_videos'")&&(bool)one("SHOW TABLES LIKE 'video_consent'");if(!$ok){cpv_install();$ok=(bool)one("SHOW TABLES LIKE 'checkpoint_videos'")&&(bool)one("SHOW TABLES LIKE 'video_consent'");}}catch(Throwable $e){$ok=false;}}return $ok;}
+/** v227 The two video tables are made automatically when 052_checkpoint_video.sql was not imported (same as the SQL; plain keys if the links cannot be made). */
+function cpv_install():void{
+ $t1='video_consent (pupil_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,teacher_id BIGINT UNSIGNED NULL,agreed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP';
+ $t2='checkpoint_videos (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,completion_id BIGINT UNSIGNED NOT NULL,pupil_id BIGINT UNSIGNED NOT NULL,activity_id INT UNSIGNED NOT NULL,path VARCHAR(255) NOT NULL,secs SMALLINT UNSIGNED NOT NULL DEFAULT 0,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,KEY checkpoint_videos_completion (completion_id),KEY checkpoint_videos_created (created_at),KEY checkpoint_videos_pupil (pupil_id)';
+ $end=') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+ foreach([[$t1,',CONSTRAINT video_consent_pupil_fk FOREIGN KEY(pupil_id) REFERENCES users(id) ON DELETE CASCADE'],[$t2,',CONSTRAINT checkpoint_videos_pupil_fk FOREIGN KEY(pupil_id) REFERENCES users(id) ON DELETE CASCADE']] as [$t,$fk]){
+  try{q('CREATE TABLE IF NOT EXISTS '.$t.$fk.$end);}catch(Throwable $e){try{q('CREATE TABLE IF NOT EXISTS '.$t.$end);}catch(Throwable $e2){}}}
+}
 function cpv_dir():string{return l1_recordings_dir().'/video';}
 function cpv_teacher_on(int $tid):bool{try{return (string)val('SELECT setting_value FROM settings WHERE setting_key=?',['cpv_on_'.$tid])==='1';}catch(Throwable $e){return false;}}
 function cpv_consent(int $pid):bool{return cpv_ready()&&(bool)val('SELECT 1 FROM video_consent WHERE pupil_id=?',[$pid]);}
@@ -17,7 +25,8 @@ function cpv_consent(int $pid):bool{return cpv_ready()&&(bool)val('SELECT 1 FROM
 function cpv_allowed(int $pid,?array $a):bool{
  if(!$a||!cpv_ready()||!in_array((string)($a['phase']??''),['pre','post'],true))return false;
  /* v225 Test as Pupil: the teacher sees the camera too when their own switch is on (no consent needed: it is the teacher). */
- if(function_exists('is_tester')&&is_tester($pid)){$dev=(int)(val('SELECT dev_id FROM studio_testers WHERE pupil_id=?',[$pid])?:0);return $dev>0&&cpv_teacher_on($dev);}
+ /* v227 Test as Pupil: the teacher always sees the camera at checkpoints, so they can try it (no switch or consent needed: it is the teacher). */
+ if(function_exists('is_tester')&&is_tester($pid))return true;
  if(!cpv_consent($pid))return false;
  foreach(rows('SELECT teacher_id FROM teacher_pupils WHERE pupil_id=?',[$pid]) as $t)if(cpv_teacher_on((int)$t['teacher_id']))return true;
  return false;
@@ -35,16 +44,18 @@ function cpv_meta(?array $u):string{
  if(!$u||(($u['role']??'')!=='pupil'&&!(function_exists('is_tester')&&is_tester((int)$u['id'])))||($_GET['page']??'')!=='lesson')return '';
  $aid=(int)($_GET['activity']??0)?:(int)($GLOBALS['bulig_cur_activity']??0);if(!$aid)return '';
  try{$a=one('SELECT id,phase FROM activities WHERE id=?',[$aid]);}catch(Throwable $e){return '';}
- if(cpv_allowed((int)$u['id'],$a))return '<meta name="bulig-cpv" content="60"><script defer src="'.asset_url('cpv.js').'"></script>';
+ if(cpv_allowed((int)$u['id'],$a))return '<meta name="bulig-cpv" content="150"><script defer src="'.asset_url('cpv.js').'"></script>';
  if(function_exists('is_tester')&&is_tester((int)$u['id'])&&($w=cpv_why_not((int)$u['id'],$a))!=='')return '<meta name="bulig-cpv-off" content="'.e($w).'"><script defer src="'.asset_url('cpv.js').'"></script>';
  return '';
 }
 
 /** Called after the answer is saved (same transaction). A missing or bad video never stops the answer. */
 function cpv_capture(int $cid,array $a):void{
- $data=(string)($_POST['cp_video']??'');if($data===''||!cpv_ready())return;
+ $data=(string)($_POST['cp_video']??'');if(!cpv_ready())return;
  $c=one('SELECT pupil_id FROM activity_completion WHERE id=?',[$cid]);if(!$c)return;$pid=(int)$c['pupil_id'];
  if(!cpv_allowed($pid,$a))return;
+ /* v227 the camera was off or not allowed: the teacher is told there is no video */
+ if($data===''){if(!empty($_POST['cp_video_off']))q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',['cpv_off_'.$cid,date('Y-m-d H:i:s')]);return;}
  if(!preg_match('~^data:video/(webm|mp4|x-matroska)(?:;codecs=[a-z0-9.,"\- ]+)?;base64,([A-Za-z0-9+/=]+)$~i',$data,$m))return;
  $bin=base64_decode($m[2],true);if($bin===false||strlen($bin)<1000||strlen($bin)>CPV_MAX_BYTES)return;
  $head=substr($bin,0,12);if(str_starts_with($head,"\x1A\x45\xDF\xA3"))$ext='webm';elseif(substr($head,4,4)==='ftyp')$ext='mp4';else return;
@@ -83,7 +94,9 @@ function cpv_serve(array $u):never{
 
 /** The video player inside a Readings card. */
 function cpv_player(int $cid):string{
- $v=cpv_for($cid);if(!$v)return '';
+ $v=cpv_for($cid);
+ if(!$v){try{$off=val('SELECT 1 FROM settings WHERE setting_key=?',['cpv_off_'.$cid]);}catch(Throwable $e){$off=false;}
+  return $off?'<div class="cpv-player cpv-none"><h3>'.icon('camera').'No video</h3><p>The camera was off or not allowed during this checkpoint reading, so you cannot see who was reading. You may ask the pupil to read again with you.</p></div>':'';}
  $left=max(0,CPV_DAYS-(int)floor((time()-strtotime((string)$v['created_at']))/86400));
  return '<div class="cpv-player"><h3>'.icon('camera').'Watch the pupil</h3><p>Checkpoint video'.((int)$v['secs']?' · '.(int)$v['secs'].' seconds':'').'. Only you and the administrator can watch it. It is deleted in '.$left.' day'.($left===1?'':'s').'.</p>'
   .'<video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" src="?page=cp_video&amp;id='.(int)$v['id'].'"></video></div>';

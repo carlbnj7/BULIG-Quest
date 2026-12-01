@@ -91,12 +91,15 @@ function rb_level_now(int $pid):string{
 /* ---------- Pupil: My reading board ---------- */
 function rb_view(array $u):void{
  $pid=(int)$u['id'];$d=rb_data($pid);$first=explode(' ',trim((string)$u['name']))[0];$now=$d['now'];
- echo pf_defs().'<div class="pageheading"><div><span class="eyebrow">MY READING PROGRESS BOARD</span><h1>Climb the reading ladder, '.e($first).'!</h1><p class="muted">'
-  .($now?'You are on '.e(rb_label($now)).'. '.($now['retry']?'Answer the post-test again to earn its ribbon.':'Finish a level to earn its ribbon!'):($d['left']?'Your teacher will choose your starting level soon.':'You finished every level. You reached the Reading Castle!')).'</p></div></div>'.friend_say('toby','flag',$d['left']?'Every level you finish, we climb higher together. Keep going!':'You reached the top! I planted our flag at the Reading Castle!');
- echo '<div class="lb-sum"><div><b>'.$d['ribbons'].'</b><small>'.($d['ribbons']===1?'ribbon':'ribbons').' earned</small></div><div><b>'.($now?'Level '.e(strtoupper($now['k'])?:(string)$now['n']):($d['left']?'—':'Done!')).'</b><small>where you are now</small></div><div><b>'.$d['left'].'</b><small>'.($d['left']===1?'level':'levels').' left to finish</small></div></div>';
+ /* v227 the same panel as My road map: one card with the title, the buttons and the progress bar, and the ladder inside it */
+ $all=0;$fin=0;foreach($d['tiers'] as $t)foreach($t['parts'] as $p){$all++;if(in_array($p['s'],['done','skip'],true))$fin++;}
+ echo pf_defs().friend_say('toby','flag',$d['left']?'Every level you finish, we climb higher together. Keep going!':'You reached the top! I planted our flag at the Reading Castle!');
+ echo '<section class="card jy-card lb-panel" aria-label="My reading board"><div class="jy-head"><div><span class="eyebrow">MY READING PROGRESS BOARD</span><h1>'.e($first).'’s reading ladder</h1><p class="lb-now">'.e(($now?'You are on '.e(rb_label($now)).'. '.($now['retry']?'Answer the post-test again to earn its ribbon.':'Finish a level to earn its ribbon!'):($d['left']?'Your teacher will choose your starting level soon.':'You finished every level. You reached the Reading Castle!'))).'</p></div>'
+  .'<div class="jy-side"><div class="jy-links"><span class="lb-chip" title="Ribbons earned">'.icon('star').'<b>'.$d['ribbons'].'</b> '.($d['ribbons']===1?'ribbon':'ribbons').'</span><a class="btn secondary" href="?page=lessons">'.icon('book').'My road map</a></div>'
+  .'<div class="jy-prog"><b>'.$fin.' of '.$all.' levels done</b><progress max="'.max(1,$all).'" value="'.$fin.'" aria-label="Levels done"></progress></div></div></div>';
  echo '<div class="lb-box" data-lb="'.e(json_encode($d,JSON_UNESCAPED_SLASHES)).'">'.(false&&function_exists('castle_art')?'<template class="lb-castle-art">'.castle_art('lb').'</template>':'').'<ol class="lb-list">';
  foreach($d['tiers'] as $t)foreach($t['parts'] as $p)echo '<li class="lb-'.e($p['s']).'"><b>Level '.$t['n'].e($p['k']?' '.$p['k']:'').'</b> '.e($p['t']).' · '.e(['done'=>$p['note']??'Finished','skip'=>$p['note']??'Started higher','cur'=>'You are here · '.$p['pct'].'% done','lock'=>'Locked'][$p['s']]).'</li>';
- echo '</ol></div><div class="lb-legend"><span><i class="g"></i>Finished</span><span><i class="y"></i>You are here</span><span><i class="k"></i>Locked</span><span><i class="r"></i>Ribbon: a level you finished'.(in_array('skip',array_merge(...array_map(fn($t)=>array_column($t['parts'],'s'),$d['tiers'])),true)?' or started above':'').'</span></div>';
+ echo '</ol></div></section><div class="lb-legend"><span><i class="g"></i>Finished</span><span><i class="y"></i>You are here</span><span><i class="k"></i>Locked</span><span><i class="r"></i>Ribbon: a level you finished'.(in_array('skip',array_merge(...array_map(fn($t)=>array_column($t['parts'],'s'),$d['tiers'])),true)?' or started above':'').'</span></div>';
 }
 
 /* ---------- Teacher: Reading Progress Report Card ---------- */
