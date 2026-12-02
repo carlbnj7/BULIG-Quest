@@ -1,10 +1,10 @@
 <?php
 /* Video at checkpoints (panel revision: "video recording while they are reading").
  * - Only at checkpoint readings: the Pre-Assessment and the Post-Assessment of each level (activity phase pre/post).
- * - Only when the teacher turns it on, and only for pupils whose parent agreed (Readings page › Video at checkpoints).
- * - Small video (about 360p, up to 1 minute). No camera or no consent: the pupil reads with the voice recorder as before.
+ * - Only when the teacher turns it on (Readings page › Video at checkpoints), for all the teacher's pupils.
+ * - Small video (about 360p, up to 2½ minutes). No camera, or the camera is not allowed: the pupil still answers and the teacher sees “No video”.
  * - Offline: the video waits on the phone with the answer and is sent when the internet is back.
- * - Only the pupil's teacher and the administrator can watch it. Videos are deleted 30 days after they are recorded.
+ * - Only the pupil's own teacher can watch it (v227: not the administrator). Videos are deleted 30 days after they are recorded.
  * Needs 052_checkpoint_video.sql. Without it nothing changes. */
 
 const CPV_DAYS=30;
@@ -21,13 +21,13 @@ function cpv_install():void{
 function cpv_dir():string{return l1_recordings_dir().'/video';}
 function cpv_teacher_on(int $tid):bool{try{return (string)val('SELECT setting_value FROM settings WHERE setting_key=?',['cpv_on_'.$tid])==='1';}catch(Throwable $e){return false;}}
 function cpv_consent(int $pid):bool{return cpv_ready()&&(bool)val('SELECT 1 FROM video_consent WHERE pupil_id=?',[$pid]);}
-/** A checkpoint reading this pupil records with video: consent given and one of the pupil's teachers turned it on. */
+/** A checkpoint reading this pupil records with video: one of the pupil's teachers turned it on. */
 function cpv_allowed(int $pid,?array $a):bool{
  if(!$a||!cpv_ready()||!in_array((string)($a['phase']??''),['pre','post'],true))return false;
  /* v225 Test as Pupil: the teacher sees the camera too when their own switch is on (no consent needed: it is the teacher). */
  /* v227 Test as Pupil: the teacher always sees the camera at checkpoints, so they can try it (no switch or consent needed: it is the teacher). */
  if(function_exists('is_tester')&&is_tester($pid))return true;
- if(!cpv_consent($pid))return false;
+ /* v227 no per-pupil ticks: the teacher's one switch turns video on for the whole class (consent is handled outside the app). */
  foreach(rows('SELECT teacher_id FROM teacher_pupils WHERE pupil_id=?',[$pid]) as $t)if(cpv_teacher_on((int)$t['teacher_id']))return true;
  return false;
 }
@@ -37,7 +37,7 @@ function cpv_why_not(int $pid,?array $a):string{
  if(!$a||!in_array((string)($a['phase']??''),['pre','post'],true))return '';
  if(!cpv_ready())return 'The database part is missing: ask the administrator to import 052_checkpoint_video.sql.';
  if(function_exists('is_tester')&&is_tester($pid)){$dev=(int)(val('SELECT dev_id FROM studio_testers WHERE pupil_id=?',[$pid])?:0);
-  if(!$dev||!cpv_teacher_on($dev))return 'Your Video at checkpoints switch is off. Turn it on in Verify Readings › Video at checkpoints, then Save.';}
+  if(!$dev||!cpv_teacher_on($dev))return 'Your ReadCam switch is off. Turn it on in Verify Readings › ReadCam, then Save.';}
  return '';
 }
 function cpv_meta(?array $u):string{
@@ -74,11 +74,11 @@ function cpv_cleanup():void{
  foreach(rows('SELECT id,path FROM checkpoint_videos WHERE created_at<NOW()-INTERVAL '.CPV_DAYS.' DAY LIMIT 200') as $v){@unlink(cpv_dir().'/'.$v['path']);q('DELETE FROM checkpoint_videos WHERE id=?',[$v['id']]);}
 }
 
-/** ?page=cp_video&id= : the pupil's teacher or the administrator watches it (byte ranges for phones). */
+/** ?page=cp_video&id= : only the pupil's own teacher watches it (byte ranges for phones). */
 function cpv_serve(array $u):never{
  if(!cpv_ready())fail('Video not found.',404);
  $v=one('SELECT * FROM checkpoint_videos WHERE id=?',[(int)($_GET['id']??0)]);if(!$v)fail('Video not found.',404);
- if($u['role']==='teacher')own_pupil((int)$v['pupil_id']);elseif($u['role']!=='admin')fail('Video not found.',404);
+ if($u['role']!=='teacher')fail('Video not found.',404);own_pupil((int)$v['pupil_id']);
  if(!preg_match('~^\d+/\d+-\d{14}-[0-9a-f]{8}\.(webm|mp4)$~',(string)$v['path'],$m))fail('Video not found.',404);
  $f=cpv_dir().'/'.$v['path'];if(!is_file($f))fail('This video was already deleted.',404);
  while(ob_get_level())ob_end_clean();
@@ -98,31 +98,23 @@ function cpv_player(int $cid):string{
  if(!$v){try{$off=val('SELECT 1 FROM settings WHERE setting_key=?',['cpv_off_'.$cid]);}catch(Throwable $e){$off=false;}
   return $off?'<div class="cpv-player cpv-none"><h3>'.icon('camera').'No video</h3><p>The camera was off or not allowed during this checkpoint reading, so you cannot see who was reading. You may ask the pupil to read again with you.</p></div>':'';}
  $left=max(0,CPV_DAYS-(int)floor((time()-strtotime((string)$v['created_at']))/86400));
- return '<div class="cpv-player"><h3>'.icon('camera').'Watch the pupil</h3><p>Checkpoint video'.((int)$v['secs']?' · '.(int)$v['secs'].' seconds':'').'. Only you and the administrator can watch it. It is deleted in '.$left.' day'.($left===1?'':'s').'.</p>'
+ return '<div class="cpv-player"><h3>'.icon('camera').'ReadCam video</h3><p>Checkpoint video'.((int)$v['secs']?' · '.(int)$v['secs'].' seconds':'').'. Only you, the pupil’s teacher, can watch it. It is deleted in '.$left.' day'.($left===1?'':'s').'.</p>'
   .'<video controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" src="?page=cp_video&amp;id='.(int)$v['id'].'"></video></div>';
 }
 
-/** Readings page card: turn video on and mark the pupils whose parent agreed. */
+/** Readings page card: the teacher turns video at checkpoints on or off for the whole class. */
 function cpv_settings_card(array $u):string{
- if(!cpv_ready())return '<section class="card cpv-card"><h2>'.icon('camera').' Video at checkpoints</h2><p class="muted">Ask your administrator to import <b>052_checkpoint_video.sql</b> to use video at checkpoints.</p></section>';
+ if(!cpv_ready())return '<section class="card cpv-card"><h2>'.icon('camera').' ReadCam</h2><p class="muted">Ask your administrator to import <b>052_checkpoint_video.sql</b> to use ReadCam, the video at checkpoints.</p></section>';
  $on=cpv_teacher_on((int)$u['id']);$open=!empty($_GET['cpv']);
- $pp=rows('SELECT u.id,u.name,(SELECT 1 FROM video_consent v WHERE v.pupil_id=u.id) ok FROM teacher_pupils t JOIN users u ON u.id=t.pupil_id WHERE t.teacher_id=? ORDER BY u.name',[$u['id']]);
- $n=count(array_filter($pp,fn($p)=>$p['ok']));
- $h='<details class="card cpv-card" id="cpv"'.($open?' open':'').'><summary><span>'.icon('camera').'<b>Video at checkpoints</b><small>'.($on?'On · '.$n.' of '.count($pp).' pupils have parent consent':'Off · pupils read with their voice').'</small></span><span class="cpv-state '.($on?'on':'').'">'.($on?'On':'Off').'</span></summary>';
- $h.='<p class="muted">When it is on, the Pre-Assessment and Post-Assessment readings also record a short video (up to 1 minute) for pupils whose parent agreed. Daily lessons stay voice only. Only you and the administrator can watch the videos, and they are deleted after '.CPV_DAYS.' days.</p>';
+ $h='<details class="card cpv-card" id="cpv"'.($open?' open':'').'><summary><span>'.icon('camera').'<b>ReadCam</b><small>'.($on?'On · for all your pupils':'Off · pupils read with their voice').'</small></span><span class="cpv-state '.($on?'on':'').'">'.($on?'On':'Off').'</span></summary>';
+ $h.='<p class="muted"><b>ReadCam</b> records a short video of the pupil reading, so you can confirm who did the reading. When it is on, the Pre-Assessment and Post-Assessment readings of all your pupils also record a short video (up to 2½ minutes). Daily lessons stay voice only. Turn it on only after the parents of your class agreed to video. Only you can watch the videos (not even the administrator), and they are deleted after '.CPV_DAYS.' days.</p>';
  $h.='<form method="post" class="cpv-form">'.csrf_field().'<input type="hidden" name="action" value="cpv_save">';
- $h.='<label class="cpv-switch"><input type="checkbox" name="on" value="1"'.($on?' checked':'').'> Record video at checkpoints</label>';
- if($pp){$h.='<p class="cpv-h">Parent agreed to video <button type="button" class="btn quiet small" data-cpv-all>Tick all</button></p><div class="cpv-list">';
-  foreach($pp as $p)$h.='<label><input type="checkbox" name="consent[]" value="'.(int)$p['id'].'"'.($p['ok']?' checked':'').'> '.e($p['name']).'</label>';$h.='</div>';}
- else $h.='<p class="muted">Add pupils first.</p>';
+ $h.='<label class="cpv-switch"><input type="checkbox" name="on" value="1"'.($on?' checked':'').'> Turn on ReadCam (video at the Pre-Assessment and Post-Assessment)</label>';
  return $h.'<button class="btn primary">'.icon('check').'Save</button></form></details>';
 }
 function cpv_action(string $action):never{
  $u=require_role('teacher');if(!cpv_ready())fail('Import 052_checkpoint_video.sql first.');
  q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',['cpv_on_'.$u['id'],!empty($_POST['on'])?'1':'0']);
- $mine=array_map('intval',array_column(rows('SELECT pupil_id FROM teacher_pupils WHERE teacher_id=?',[$u['id']]),'pupil_id'));
- $want=array_values(array_intersect($mine,array_map('intval',(array)($_POST['consent']??[]))));
- foreach($mine as $pid){if(in_array($pid,$want,true))q('INSERT IGNORE INTO video_consent(pupil_id,teacher_id) VALUES(?,?)',[$pid,$u['id']]);else q('DELETE FROM video_consent WHERE pupil_id=?',[$pid]);}
- audit('video_settings',(!empty($_POST['on'])?'on':'off').' · consent '.count($want));
- flash('Video at checkpoints saved.');go('?page=reading_reviews&cpv=1#cpv');
+ audit('video_settings',!empty($_POST['on'])?'on':'off');
+ flash('ReadCam saved.');go('?page=reading_reviews&cpv=1#cpv');
 }

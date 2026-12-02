@@ -1823,7 +1823,6 @@ def test_checkpoint_video(acc):
     p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw']);t.login('teacher',acc['teacher']['id'],acc['teacher']['pw'])
     pid=int(acc['pupil1']['uid']);tid=int(q("SELECT id FROM users WHERE public_id='T2099001'"))
     q(f"INSERT INTO settings(setting_key,setting_value) VALUES('cpv_on_{tid}','1') ON DUPLICATE KEY UPDATE setting_value='1'")
-    q(f"INSERT IGNORE INTO video_consent(pupil_id,teacher_id) VALUES({pid},{tid})")
     level=int(q(f'SELECT level_id FROM pupil_level_assignments WHERE pupil_id={pid}') or 1)
     mod=q(f'SELECT id FROM modules WHERE level_id={level} ORDER BY grade_level IS NOT NULL,grade_level LIMIT 1')
     grade=q(f'SELECT COALESCE(grade_level,1) FROM modules WHERE id={mod}');q(f'UPDATE pupils SET grade_level={grade} WHERE user_id={pid}')
@@ -1847,6 +1846,9 @@ def test_checkpoint_video(acc):
     check('When the camera was off, the answer is still saved and marked "no video"',status==200 and bool(cid2) and bool(q(f"SELECT 1 FROM settings WHERE setting_key='cpv_off_{cid2}'")),text[:160])
     _,_,page=t.req('?page=reading_reviews')
     check('The teacher sees the video and the "No video" note',('page=cp_video' in page) and ('The camera was off or not allowed' in page),f"video {'page=cp_video' in page} off {'The camera was off' in page} rv {q(f'SELECT completion_id,state FROM reading_verifications WHERE completion_id IN ({cid},{cid2})')}")
+    vid=q("SELECT id FROM checkpoint_videos ORDER BY id DESC LIMIT 1")
+    ad=Client();ad.login('admin',acc['admin']['id'],acc['admin']['pw']);ad.req('index.php',{'action':'admin_pin','csrf':ad.token(),'pin':acc['admin']['pin']})
+    check('Only the pupil’s teacher can watch a checkpoint video (not the administrator, not the pupil)',ad.req(f'?page=cp_video&id={vid}')[0]==404 and p.req(f'?page=cp_video&id={vid}')[0]==404 and t.req(f'?page=cp_video&id={vid}')[0] in (200,206))
 
 def main():
     os.chdir(ROOT)

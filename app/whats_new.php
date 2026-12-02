@@ -8,7 +8,7 @@ const WHATS_NEW_ID='v225';
 const WHATS_NEW_PREV=[];
 const WHATS_NEW=[
  'guest'=>[
-  ['camera','Video at checkpoints','At the Pre-Assessment and Post-Assessment, a pupil can read with the camera on, so the teacher sees the reading. Only when the teacher turns it on and the parent agreed. Videos are deleted after 30 days.'],
+  ['camera','ReadCam','At the Pre-Assessment and Post-Assessment, ReadCam turns on the camera while you read, so your teacher sees the reading. Sofie the Stylist says hello. Only your teacher sees the video, and it is deleted after 30 days.'],
   ['shield','Kind words only','Messages are checked before they are sent: no bad words in English, Filipino or Bisaya, no links and no phone numbers.'],
   ['star','Faster and clearer','Pages open faster on phones, and lessons have a brighter sky so the pictures and words are easier to see.'],
  ],
@@ -18,12 +18,12 @@ const WHATS_NEW=[
   ['star','A brighter lesson sky','Your lessons now have a sunny sky with hills, and the question cards are easier to see.'],
  ],
  'teacher'=>[
-  ['camera','Video at checkpoints','Verify Readings › Video at checkpoints: turn it on and tick the pupils whose parent agreed. The Pre-Assessment and Post-Assessment readings then record a short video (up to 1 minute). Watch it on the Verify Readings page. Only you and the administrator can see it, and it is deleted after 30 days. Daily lessons stay voice only.'],
+  ['camera','ReadCam','Verify Readings › ReadCam: one switch for your whole class. The Pre-Assessment and Post-Assessment readings then record a short video (up to 2½ minutes). Watch it on the Verify Readings page. Only you can see it, not even the administrator, and it is deleted after 30 days. Daily lessons stay voice only.'],
   ['shield','Message safety','Pupils’ messages are checked: bad words in English, Filipino and Bisaya, links and phone numbers are not sent. The pupil sees which word to change.'],
   ['star','Faster pages','Pages are faster on low-cost phones, and the layouts are the same on PC and phone.'],
  ],
  'admin'=>[
-  ['camera','Video at checkpoints','Teachers can record a short video at the Pre-Assessment and Post-Assessment readings (parent consent and the teacher’s switch needed). Import 052_checkpoint_video.sql first. Videos are deleted after 30 days.'],
+  ['camera','ReadCam','Teachers can turn on ReadCam: a short video at the Pre-Assessment and Post-Assessment readings that only the pupil’s teacher can watch. Videos are deleted after 30 days.'],
   ['shield','Word filter','Settings › Security: add words to block or allow as chips, and try a message to see what pupils will see.'],
   ['star','Faster pages','Pages are faster on low-cost phones, and the layouts are the same on PC and phone.'],
  ],

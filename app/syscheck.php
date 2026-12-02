@@ -6,7 +6,7 @@
      "Run the missing SQL" asks for the password again, saves a backup in storage/backups, then runs the missing files
      in order and remembers them (sys_migrations). Files that only change lesson content cannot be checked this way. */
 
-const SYS_DESC=['052_checkpoint_video.sql'=>'Video at checkpoints (Readings page)','051_content_edits.sql'=>'Modules and activities (the Administrator changes content)','048_activity_time.sql'=>'Roxanne’s activity timer','049_fluency_log.sql'=>'Reading Growth page','050_class_tools.sql'=>'Week plan, groups and notes','047_studio_levels.sql'=>'Levels 8 and later','045_content_studio.sql'=>'Test as Pupil','044_streak_revives.sql'=>'Streak revives','040_hierarchy_roles.sql'=>'Division, municipal and district roles'];
+const SYS_DESC=['052_checkpoint_video.sql'=>'ReadCam, video at checkpoints (Readings page)','051_content_edits.sql'=>'Modules and activities (the Administrator changes content)','048_activity_time.sql'=>'Roxanne’s activity timer','049_fluency_log.sql'=>'Reading Growth page','050_class_tools.sql'=>'Week plan, groups and notes','047_studio_levels.sql'=>'Levels 8 and later','045_content_studio.sql'=>'Test as Pupil','044_streak_revives.sql'=>'Streak revives','040_hierarchy_roles.sql'=>'Division, municipal and district roles'];
 
 function sys_root():string{return dirname(__DIR__);}
 /** [path => sha1] from public/bulig-check.php, or null when that file is missing. */

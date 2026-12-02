@@ -16,7 +16,7 @@ const BULIG_FRIENDS=[
  ['arah','Arah','the Streak Keeper',true,'#e2508f','calendar','Your reading streak and calendar',"Hi! I am Arah the Streak Keeper. Read a little every day, and I will keep your flame burning!",1.22,1.0,'cheer'],
  ['roxanne','Roxanne','the Timekeeper',true,'#e58a00','time','Reading time and breaks',"Tick, tock! I am Roxanne the Timekeeper. I time your reading, I count your goal for today, and I tell you when it is time for a short break.",1.45,1.08,'cheer'],
  ['kai','Kai','the Messenger',false,'#2f5fd0','letter','Notifications and messages',"Special delivery! I am Kai the Messenger. When there is news for you, I bring it to you right away. Look for me on the bell!",1.05,1.06,'cheer'],
- ['sofie','Sofie','the Stylist',true,'#0ea5c6','mirror','Your profile and picture',"Hi! I am Sofie the Stylist. On your profile page, I help you pick a picture that looks just like you!",1.4,1.0,'cheer'],
+ ['sofie','Sofie','the Stylist',true,'#0ea5c6','mirror','Your profile, your picture and ReadCam',"Hi! I am Sofie the Stylist. On your profile page, I help you pick a picture that looks just like you! At the Pre-Test and Post-Test, I turn on ReadCam so your teacher can see you read.",1.4,1.0,'cheer'],
  ['claude','Claude','the Protector',false,'#1d2f5c','shield','Keeping your account safe',"Hello! I am Claude the Protector. I keep your account safe. Never share your password with anyone!",.78,.9,'thumbs'],
  /* v178 */
  ['bob','Bob','the Worker',false,'#f2a900','blueprint','New updates in BULIG Quest',"Hi, {n}! I am Bob the Worker. When BULIG Quest gets something new, I work on it and I tell you about it first!",.9,1.0,'cheer'],
