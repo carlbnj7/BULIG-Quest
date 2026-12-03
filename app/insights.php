@@ -11,6 +11,24 @@ function qc_text(array $set,int $n,string $t,int $blank=0):string{
  return mb_strimwidth($x,0,140,'…');
 }
 
+/** v228 Class heatmap: every pupil (rows) and every lesson of the level (columns), coloured by the pupil's score on that lesson. */
+function qc_heatmap(int $tid,int $level,int $grade,bool $graded,int $cur):string{
+ $L=rows('SELECT l.id,l.position,l.title,l.subtitle FROM lessons l JOIN modules m ON m.id=l.module_id WHERE m.level_id=? AND '.($graded?'m.grade_level=?':'m.grade_level IS NULL').' AND l.published=1 ORDER BY l.position',$graded?[$level,$grade]:[$level]);
+ if(!$L)return '';$lids=implode(',',array_map(fn($l)=>(int)$l['id'],$L));
+ /* answers saved before the scores were stored get their score now (a few at a time) */
+ if(function_exists('key_save_score'))foreach(rows("SELECT c.id FROM activity_completion c JOIN teacher_pupils t ON t.pupil_id=c.pupil_id AND t.teacher_id=? JOIN activities a ON a.id=c.activity_id WHERE a.lesson_id IN ($lids) AND c.status IN ('completed','approved') AND c.max_score IS NULL LIMIT 150",[$tid]) as $r)key_save_score((int)$r['id']);
+ $S=[];foreach(rows("SELECT c.pupil_id,a.lesson_id,SUM(c.score) s,SUM(c.max_score) m FROM activity_completion c JOIN teacher_pupils t ON t.pupil_id=c.pupil_id AND t.teacher_id=? JOIN activities a ON a.id=c.activity_id WHERE a.lesson_id IN ($lids) AND c.status IN ('completed','approved') AND c.max_score>0 GROUP BY c.pupil_id,a.lesson_id",[$tid]) as $r)$S[(int)$r['pupil_id']][(int)$r['lesson_id']]=round((float)$r['s']/(float)$r['m']*100);
+ if(!$S)return '<section class="card qc-heat" id="heatmap"><div class="ws-hd"><h2>'.icon('chart').'Class heatmap</h2><span class="rs-sub">'.e(level_label($level).($graded?' · Grade '.$grade:'')).'</span></div><p class="muted">None of your pupils has answered a lesson of this level yet.</p></section>';
+ $P=rows('SELECT id,name FROM users WHERE id IN ('.implode(',',array_map('intval',array_keys($S))).') ORDER BY name');
+ $tone=fn($v)=>$v===null?'na':($v>=80?'a':($v>=60?'b':($v>=40?'c':'d')));
+ $h='<section class="card qc-heat" id="heatmap"><div class="ws-hd"><h2>'.icon('chart').'Class heatmap</h2><span class="rs-sub">'.e(level_label($level).($graded?' · Grade '.$grade:'')).' · each box is a pupil’s score on a lesson</span></div><div class="qc-hscroll"><table class="qc-htab"><thead><tr><th scope="col">Pupil</th>';
+ foreach($L as $l)$h.='<th scope="col"'.((int)$l['id']===$cur?' class="cur"':'').'><a href="?page=qcheck&amp;level='.$level.'&amp;grade='.$grade.'&amp;lesson='.(int)$l['id'].'" title="'.e(lesson_display_label($level,(int)$l['position']).' · '.$l['subtitle']).'">L'.(int)$l['position'].'</a></th>';
+ $h.='</tr></thead><tbody>';
+ foreach($P as $p){$pid=(int)$p['id'];$h.='<tr><th scope="row"><a href="?page=pupil&amp;id='.$pid.'&amp;tab=answers">'.e($p['name']).'</a></th>';
+  foreach($L as $l){$v=$S[$pid][(int)$l['id']]??null;$h.='<td><a class="qc-hc '.$tone($v).'" href="?page=qcheck&amp;level='.$level.'&amp;grade='.$grade.'&amp;lesson='.(int)$l['id'].'" title="'.e($p['name'].' · '.lesson_display_label($level,(int)$l['position']).' · '.($v===null?'not yet':$v.'%')).'">'.($v===null?'':$v).'</a></td>';}
+  $h.='</tr>';}
+ return $h.'</tbody></table></div><div class="qc-hleg"><span><i class="a"></i>80% and up</span><span><i class="b"></i>60–79%</span><span><i class="c"></i>40–59%</span><span><i class="d"></i>Below 40%</span><span><i class="na"></i>Not yet</span><span class="muted">Tap a box to see that lesson’s questions.</span></div></section>';
+}
 function qcheck_view(array $u):void{
  $tid=(int)$u['id'];
  echo hm_head('TEACHING · CLASS RESULTS · LEVELS 2A–7','Class results','BULIG Quest checks every answer. For each lesson, see how many of your pupils got each question right and the wrong answer they chose most. Use it to plan what to read again together. To see one pupil’s answers, open the pupil › Answers and scores.');
@@ -26,6 +44,7 @@ function qcheck_view(array $u):void{
  echo '<form method="get" class="card pg-filter qc-filter"><input type="hidden" name="page" value="qcheck"><label>Level<select name="level" data-autosubmit>';foreach($levels as $l)echo '<option value="'.$l.'"'.($l===$level?' selected':'').'>'.e(level_label($l)).'</option>';echo '</select></label>';
  echo '<label>Grade<select name="grade" data-autosubmit>'.grade_options((int)$grade);echo '</select></label>';
  echo '<label class="qc-lesson">Lesson<select name="lesson" data-autosubmit>';foreach($lessons as $id=>$l)echo '<option value="'.$id.'"'.($id===$lid?' selected':'').'>'.e(lesson_display_label($level,(int)$l['position']).' · '.$l['subtitle'].' ('.($answered[$id]??0).' answered)').'</option>';echo '</select></label><button class="btn secondary pg-go">Show</button></form>';
+ echo qc_heatmap($tid,$level,$grade,$graded,$lid);
  if(!$lid){echo '<section class="empty">'.icon('chart').'<h2>No questions to check here yet.</h2><p>This grade has no lessons with an answer key.</p></section>';return;}
  $acts=rows("SELECT a.* FROM activities a WHERE a.lesson_id=? AND a.published=1 ORDER BY FIELD(a.phase,'pre','learn','post'),a.position",[$lid]);$shown=0;$pupils=0;
  foreach($acts as $a){$key=activity_key($a);if(!$key)continue;$set=l2a_set($a);if(!$set)continue;$bc=l2a_blank_counts($a,$set,lesson_level((int)$a['lesson_id']));

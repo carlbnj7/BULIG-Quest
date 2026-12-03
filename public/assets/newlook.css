@@ -172,3 +172,56 @@ body.view-studio_test .st-testcard .st-inline .btn{align-self:flex-end;min-heigh
 @media(prefers-reduced-motion:reduce){.cpv-sofie{animation:none}}
 @media(max-width:740px){.cpv-sofie{width:200px}.cpv-sofie img{width:50px}.cpv-sofie p{font-size:11.5px}}
 html.dark .cpv-sofie p{background:#13261a;color:#d7efdc}
+/* v228 Class heatmap (Class results): pupils x lessons, coloured by score */
+.qc-heat .qc-hscroll{overflow-x:auto;margin:6px 0 4px;-webkit-overflow-scrolling:touch}
+.qc-htab{border-collapse:separate;border-spacing:4px;font-size:13px}
+.qc-htab th{font-weight:700;color:#47604f;padding:2px 4px;white-space:nowrap}
+.qc-htab thead th a{color:inherit;text-decoration:none;display:inline-block;min-width:38px;text-align:center;border-radius:8px;padding:2px 0}
+.qc-htab thead th.cur a{background:#fff3c4;color:#0a4b23;box-shadow:inset 0 0 0 2px #f6c945}
+.qc-htab tbody th{text-align:left;position:sticky;left:0;background:#fff;z-index:1;padding-right:10px}
+.qc-htab tbody th a{color:#0a4b23;text-decoration:none}.qc-htab tbody th a:hover{text-decoration:underline}
+.qc-hc{display:grid;place-items:center;width:44px;height:30px;border-radius:8px;font-weight:700;font-size:12px;text-decoration:none;color:#fff;transition:transform .12s}
+.qc-hc:hover{transform:scale(1.08)}
+.qc-hc.a{background:#2fa04f}.qc-hc.b{background:#f2c230;color:#5a4300}.qc-hc.c{background:#f28c28}.qc-hc.d{background:#e2457a}.qc-hc.na{background:#e9eee6}
+.qc-hleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#47604f;margin-top:8px;align-items:center}
+.qc-hleg i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.qc-hleg i.a{background:#2fa04f}.qc-hleg i.b{background:#f2c230}.qc-hleg i.c{background:#f28c28}.qc-hleg i.d{background:#e2457a}.qc-hleg i.na{background:#e9eee6}
+html.dark .qc-htab tbody th{background:var(--sf,#16241b)}html.dark .qc-hc.na{background:#2a3a2f}
+/* v228 Reading speed line chart (teacher Growth tab and the pupil's My achievements) */
+.rg-wpm svg{width:100%;height:auto;display:block}
+.rg-wk{display:flex;gap:22px;margin-bottom:4px}
+.rg-wk b{display:block;font-size:1.7rem;line-height:1.1;color:#0a4b23}.rg-wk small{font-size:12.5px;color:#5d6b61}
+.rg-wk .up b{color:#1d8a40}.rg-wk .dn b{color:#c2410c}
+.rg-wg{stroke:#e3ecd9;stroke-width:1}.rg-wy{font-size:11px;fill:#7a8a7f;text-anchor:end}.rg-wx{font-size:11px;fill:#5d6b61;text-anchor:middle}
+.rg-wl{fill:none;stroke:#1565c0;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.rg-wpm circle{fill:#fff;stroke:#1565c0;stroke-width:3}
+.rg-wv{font-size:12px;font-weight:700;fill:#0d47a1;text-anchor:middle}
+.rg-kid{margin-bottom:16px}
+html.dark .rg-wk b{color:#e6f5ea}html.dark .rg-wg{stroke:#2a3a2f}html.dark .rg-wpm circle{fill:#16241b}html.dark .rg-wv{fill:#90caf9}
+/* v228 tidy: heatmap rows compact, plain names; pupil speed card title on its own line */
+.qc-htab th,.qc-htab td{border:0!important;background:none!important;text-transform:none!important;letter-spacing:0!important;padding:0 2px!important;height:auto!important}
+.qc-htab tbody th{background:#fff!important;font-size:13.5px;padding-right:12px!important}
+.qc-htab thead th{font-size:12.5px;padding-bottom:4px!important}
+.qc-htab tbody tr{background:none!important}
+html.dark .qc-htab tbody th{background:var(--sf,#16241b)!important}
+.rg-kid .ws-hd{flex-wrap:wrap;row-gap:2px}
+.rg-kid .ws-hd h2{white-space:nowrap}
+.rg-kid .ws-hd .rs-sub{flex-basis:100%;margin:0}
+.qc-htab{width:auto!important;min-width:0!important}
+.rg-wpm{max-width:640px}
+/* v229 Choose your role: Claude the Protector, in the same style as Bob's update popup (popup and the ?page=role page) */
+.role-pop[hidden]{display:none!important}
+.rp-box{position:relative;width:min(780px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fffbea;border:4px solid #1d1d1b;border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:grid;grid-template-columns:170px 1fr;align-items:end;animation:rp-in .28s ease-out}
+.rp-box .wn-tape{background:repeating-linear-gradient(-45deg,#ffd23f 0 18px,#0a4b23 18px 36px);border-color:#1d1d1b}
+.rp-claude{width:160px;height:auto;align-self:end;margin:10px 0 0 6px;animation:wn-bob 2.6s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(0,0,0,.2))}
+.rp-body{padding:16px 20px 20px 8px;color:#1d1d1b;min-width:0}
+.rp-body h2{margin:10px 0 6px;font-size:1.45rem;line-height:1.2;color:#17633a}
+.rp-body .role-grid{margin-top:12px}
+.rp-ok{margin-top:14px}
+.rp-wrap{display:grid;place-items:center;padding:8px 0}
+.rp-page{box-shadow:0 8px 24px rgba(0,0,0,.14)}
+@keyframes rp-in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.rp-box,.rp-claude{animation:none}}
+@media(max-width:600px){.rp-box{display:block}.rp-claude{float:left;width:80px;margin:12px 6px 4px 12px}.rp-body{padding:12px 14px 16px}.rp-body h2{font-size:1.2rem}}
+html.dark .rp-box{background:#fffbea}html.dark .rp-body,html.dark .rp-body .wn-say{color:#1d1d1b}
+.rp-box{padding:0!important}.rp-box>.wn-tape{margin:0!important}

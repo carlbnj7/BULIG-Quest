@@ -479,6 +479,7 @@ def run_pages(acc):
     test_bug_workflow(acc)
     test_reading_verification(acc)
     test_checkpoint_video(acc)
+    test_v228_insights(acc)
 
 
 def jget(text):
@@ -1034,8 +1035,11 @@ def test_roles(acc):
     n.req('index.php', {'action': 'org_appoint', 'public_id': acc['teacher']['id'], 'role': 'school_admin', 'scope': f'school:{sid}', 'csrf': n.token('?page=org')})
     check('The teacher is now District Supervisor and School Admin too (same account)', q(f"SELECT COUNT(*) FROM user_roles WHERE user_id={tid}") == '2' and q(f"SELECT COUNT(*) FROM users WHERE public_id='{acc['teacher']['id']}'") == '1')
     t = Client(); status, url, text = t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
-    check('A person with several roles chooses a role in a popup right after signing in', 'page=dashboard' in url and 'data-role-pop' in text and 'Choose Your Role' in text and 'District Supervisor' in text and 'School Admin' in text and 'Teacher' in text)
-    check('The role popup shows only once', 'data-role-pop' not in t.req('?page=dashboard')[2])
+    check('A person with several roles chooses a role in a popup right after signing in', 'page=dashboard' in url and 'data-role-pop' in text and 'Choose Your Role' in text and 'Claude the Protector' in text and 'District Supervisor' in text and 'School Admin' in text and 'Teacher' in text)
+    _rp = t.req('?page=dashboard')[2]
+    check('The role popup opens by itself only once; after that it waits hidden for Switch role', 'data-role-pop hidden' in _rp and 'data-role-open' in _rp)
+    _st,_url,_tx = t.req('?page=role')
+    check('Switch role opens the popup over Home (no separate page)', 'page=dashboard' in _url and 'data-role-pop' in _tx and 'data-role-pop hidden' not in _tx and 'rp-claude' in _tx)
     _, _, sw = t.req('index.php', {'action': 'role_switch', 'role': f'school_admin:{sid}', 'csrf': t.token('?page=role')})
     check('Switching role shows the welcome screen for the new role', 'data-hello' in sw and 'SCHOOL ADMIN' in sw)
     status, url, text = t.req('?page=dashboard')
@@ -1849,6 +1853,24 @@ def test_checkpoint_video(acc):
     vid=q("SELECT id FROM checkpoint_videos ORDER BY id DESC LIMIT 1")
     ad=Client();ad.login('admin',acc['admin']['id'],acc['admin']['pw']);ad.req('index.php',{'action':'admin_pin','csrf':ad.token(),'pin':acc['admin']['pin']})
     check('Only the pupil’s teacher can watch a checkpoint video (not the administrator, not the pupil)',ad.req(f'?page=cp_video&id={vid}')[0]==404 and p.req(f'?page=cp_video&id={vid}')[0]==404 and t.req(f'?page=cp_video&id={vid}')[0] in (200,206))
+
+def test_v228_insights(acc):
+    """v228 Class heatmap, reading speed chart and the speed-drop signal."""
+    section('Class heatmap and reading speed')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    t,p=Client(),Client()
+    t.login('teacher',acc['teacher']['id'],acc['teacher']['pw']);p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw'])
+    pid=int(acc['pupil1']['uid'])
+    st,_,text=t.req('?page=qcheck&level=2&grade=1')
+    check('Class results shows the class heatmap',st==200 and 'id="heatmap"' in text,str(st))
+    for i,v in enumerate([40,36,31]):q(f"INSERT INTO fluency_log(pupil_id,activity_id,wpm,accuracy,reading_level,secs,created_at) VALUES({pid},1,{v},92,'Instructional',60,NOW()-INTERVAL {3-i} DAY)")
+    st,_,text=t.req('?page=dashboard')
+    check('Teacher Home flags a pupil whose reading speed went down 3 times',st==200 and 'Reading speed went down 3 times' in text,str(st))
+    st,_,text=t.req(f'?page=pupil&id={pid}&tab=growth')
+    check('The pupil Growth tab shows the reading speed line chart',st==200 and 'class="rg-wpm"' in text,str(st))
+    st,_,text=p.req('?page=achievements')
+    check('The pupil sees My reading speed on My achievements',st==200 and 'my reading speed' in text.lower(),str(st))
+    q(f"DELETE FROM fluency_log WHERE pupil_id={pid}")
 
 def main():
     os.chdir(ROOT)

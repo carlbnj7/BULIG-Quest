@@ -164,22 +164,34 @@ function role_cards(array $u):string{
   $h.='<form method="post">'.csrf_field().'<input type="hidden" name="action" value="role_switch"><input type="hidden" name="role" value="'.e($k).'"><button class="role-card'.($k===$cur?' on':'').'">'.icon(in_array($r['role'],ROLE_VIEWERS,true)?'eye':($r['role']==='pupil'?'book':($r['role']==='teacher'?'people':'shield'))).'<b>'.e($t).'</b><small>'.e($d).($place!==''?' · '.e($place):'').'</small>'.($k===$cur?'<span class="role-tag">Now</span>':($k===$last?'<span class="role-tag">Last used</span>':'')).'</button></form>';}
  return $h.'</div>';
 }
+/** v229 The role chooser box: Claude the Protector beside the roles, in the same style as Bob's update popup. */
+function role_box(array $u,bool $pop):string{
+ $first=explode(' ',name_case(trim((string)$u['name'])))[0];$t=ROLES[$u['active_role']][0]??'';
+ return '<div class="rp-box'.($pop?'':' rp-page').'"><div class="wn-tape" aria-hidden="true"></div>'
+  .'<img class="rp-claude" src="'.e(friend_img('claude','shield')).'" alt="Claude the Protector" width="150" height="260">'
+  .'<div class="rp-body"><span class="wn-badge">'.icon('swap').'SWITCH ROLE</span><h2 id="rp-t">Choose Your Role, '.e($first).'</h2>'
+  .'<p class="wn-say"><b>Claude the Protector:</b> One account, more than one role. Each role sees only its own pages and records. You can switch any time from the menu, without signing out.</p>'
+  .role_cards($u)
+  .($pop?'<button type="button" class="btn primary wn-ok rp-ok" data-role-pop-close>'.icon('check').'Continue as '.e($t).'</button>':'').'</div>'
+  .'<div class="wn-tape wn-tape-b" aria-hidden="true"></div></div>';
+}
 function role_view(array $u):void{
- echo '<section class="card role-pick"><span class="eyebrow">ONE ACCOUNT, MORE THAN ONE ROLE</span><h1>Choose Your Role</h1><p class="muted">'.e(name_case((string)$u['name'])).', choose how you want to use BULIG Quest now. You can switch any time from the menu, without signing out.</p>'.role_cards($u).'</section>';
+ echo '<section class="rp-wrap" aria-labelledby="rp-t">'.role_box($u,false).'</section>';
 }
 /** v211 Right after signing in, a person with several roles chooses in a popup over their last-used dashboard. */
 function rbac_start_popup(array $u):void{
  $last=(string)(val('SELECT setting_value FROM settings WHERE setting_key=?',['last_role_'.(int)$u['id']])?:'');$keys=array_map('rbac_key',$u['roles']);
  $_SESSION['active_role']=in_array($last,$keys,true)?$last:$keys[0];$_SESSION['role_pop']=1;
 }
+/** The popup: open right after signing in; on every other page it waits hidden and opens from any "Switch role" link (v229). */
 function role_popup(array $u):string{
- if(empty($_SESSION['role_pop'])||count($u['roles']??[])<2)return '';unset($_SESSION['role_pop']);$t=ROLES[$u['active_role']][0]??'';
- return '<div class="role-pop" role="dialog" aria-modal="true" aria-labelledby="rp-t" data-role-pop><div class="role-pop-box card"><span class="eyebrow">ONE ACCOUNT, MORE THAN ONE ROLE</span><h2 id="rp-t">Choose Your Role</h2><p class="muted">Hello, '.e(explode(' ',name_case(trim((string)$u['name'])))[0]).'! How do you want to use BULIG Quest now? You can switch any time from the menu.</p>'.role_cards($u).'<button type="button" class="btn secondary role-pop-x" data-role-pop-close>Continue as '.e($t).'</button></div></div>';
+ if(count($u['roles']??[])<2)return '';$open=!empty($_SESSION['role_pop']);unset($_SESSION['role_pop']);
+ return '<div class="role-pop wn-shade" role="dialog" aria-modal="true" aria-labelledby="rp-t" data-role-pop'.($open?'':' hidden').'>'.role_box($u,true).'</div>';
 }
 /** The role switcher in the menu (only for people with more than one role). */
 function role_switcher(?array $u):string{
  if(!$u||count($u['roles']??[])<2)return '';$t=ROLES[$u['active_role']][0]??'';
- return '<a class="role-switch" href="?page=role">'.icon('swap').'<span><small>Role</small><b>'.e($t).'</b></span></a>';
+ return '<a class="role-switch" href="?page=role" data-role-open>'.icon('swap').'<span><small>Role</small><b>'.e($t).'</b></span></a>';
 }
 
 /* ---------- the Organization page: municipalities, districts, schools and appointments ---------- */

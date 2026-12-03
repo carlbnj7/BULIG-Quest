@@ -1216,8 +1216,14 @@ document.querySelectorAll('[data-tab-more]').forEach(b=>b.addEventListener('clic
  function sync(){var lv=(r.selectedOptions[0]||{}).dataset||{};var first=null;[].forEach.call(f.options,function(o){var ok=o.dataset.level===lv.level;o.hidden=!ok;o.disabled=!ok;if(ok&&!first)first=o});if(f.selectedOptions[0]&&f.selectedOptions[0].disabled&&first)first.selected=true;}
  r.addEventListener('change',sync);sync();});})();
 /* v211 Choose Your Role popup: close with the button or Escape (the role stays as it is) */
-(function(){var p=document.querySelector('[data-role-pop]');if(!p)return;function close(){p.remove();document.removeEventListener('keydown',k)}function k(e){if(e.key==='Escape')close()}
- var b=p.querySelector('[data-role-pop-close]');if(b){b.addEventListener('click',close);b.focus()}document.addEventListener('keydown',k);})();
+/* v229 the role popup (Claude): opens after signing in, and from every "Switch role" link; closes with the button, the shade or Escape */
+(function(){var p=document.querySelector('[data-role-pop]');if(!p)return;var last=null;
+ function k(e){if(e.key==='Escape')close()}
+ function close(){p.hidden=true;document.removeEventListener('keydown',k);if(last)try{last.focus()}catch(e){}}
+ function open(){p.hidden=false;document.addEventListener('keydown',k);var b=p.querySelector('.role-card.on')||p.querySelector('.role-card');if(b)b.focus()}
+ p.addEventListener('click',function(e){if(e.target===p||e.target.closest('[data-role-pop-close]'))close()});
+ document.addEventListener('click',function(e){var a=e.target.closest('[data-role-open]');if(!a)return;e.preventDefault();last=a;open()});
+ if(!p.hidden)open();})();
 /* v211 Organization: type an ID or a name and choose the person (picture, name, ID, role) */
 (function(){var inp=document.querySelector('[data-org-lookup]');if(!inp)return;var box=document.getElementById('org-lk'),t=null,items=[],cur=-1,seq=0;
  function close(){box.hidden=true;inp.setAttribute('aria-expanded','false');cur=-1}
@@ -1339,5 +1345,3 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-qx-ov-close]'))
  const show=k=>{parts.forEach(([l,el],i)=>{const on=l.toLowerCase()===k;el.hidden=!on;nav.children[i].classList.toggle('on',on);nav.children[i].setAttribute('aria-selected',on?'true':'false');});try{sessionStorage.setItem('bulig-th-tab',k);}catch(e){}};
  parts.forEach(([l,el],i)=>{const b=document.createElement('button');b.type='button';b.className='pt-tab';b.setAttribute('role','tab');b.textContent=l;const n=el.querySelectorAll('.ah-li.hot,.qx-hrow,.rs-row').length;if(n&&l!=='Today'){const c=document.createElement('b');c.textContent=n;b.append(c);}b.addEventListener('click',()=>show(l.toLowerCase()));nav.append(b);});
  hero.after(nav);if(!parts.some(([l])=>l.toLowerCase()===key))key=parts[0][0].toLowerCase();show(key);})();
-// Video at checkpoints (teacher): tick every pupil whose parent agreed
-(()=>{const b=document.querySelector('[data-cpv-all]');if(!b)return;b.addEventListener('click',()=>{const c=[...document.querySelectorAll('.cpv-list input[type=checkbox]')],all=c.every(x=>x.checked);c.forEach(x=>x.checked=!all);b.textContent=all?'Tick all':'Untick all';});})();

@@ -91,6 +91,23 @@ function growth_view(array $u):void{
 }
 
 /* ---------- one pupil (My pupils › pupil › Reading growth) ---------- */
+/** v228 Reading speed as a line chart (the last 8 Level 4 Fluency readings): first, now and the change. */
+function rg_wpm_chart(array $reads,bool $kid=false):string{
+ $R=array_slice($reads,-8);if(!$R)return '';$n=count($R);$W=520;$H=190;$L=36;$T=22;$B=30;$RW=$W-$L-34;$RH=$H-$T-$B;
+ $mx=max(array_column($R,'wpm'));$mn=min(array_column($R,'wpm'));$top=max(10,(int)(ceil(($mx+5)/10)*10));$bot=max(0,(int)(floor(($mn-5)/10)*10));if($top-$bot<20)$bot=max(0,$top-20);
+ $x=fn($i)=>$L+($n>1?$i*$RW/($n-1):$RW/2);$y=fn($v)=>$T+$RH-($v-$bot)/max(1,$top-$bot)*$RH;
+ $g='';for($k=0;$k<=4;$k++){$v=$bot+($top-$bot)*$k/4;$yy=round($y($v),1);$g.='<path d="M'.$L.' '.$yy.'H'.($W-10).'" class="rg-wg"/><text x="'.($L-6).'" y="'.($yy+4).'" class="rg-wy">'.round($v).'</text>';}
+ $pts=[];foreach($R as $i=>$r)$pts[]=round($x($i),1).','.round($y($r['wpm']),1);
+ $dots='';foreach($R as $i=>$r)$dots.='<g><title>'.e(date('M j, Y',strtotime($r['t'])).' · '.$r['wpm'].' words per minute · '.rg_n($r['acc'],'%').' accuracy').'</title><circle cx="'.round($x($i),1).'" cy="'.round($y($r['wpm']),1).'" r="6"/><text x="'.round($x($i),1).'" y="'.round($y($r['wpm'])-11,1).'" class="rg-wv">'.(int)$r['wpm'].'</text><text x="'.round($x($i),1).'" y="'.($H-8).'" class="rg-wx">'.e(date('M j',strtotime($r['t']))).'</text></g>';
+ $a=(int)$R[0]['wpm'];$z=(int)$R[$n-1]['wpm'];$d=$z-$a;
+ $head='<div class="rg-wk"><div><b>'.$z.'</b><small>'.($kid?'words a minute now':'words per minute now').'</small></div>'.($n>1?'<div class="'.($d>=0?'up':'dn').'"><b>'.($d>=0?'+':'').$d.'</b><small>since '.e(date('M j',strtotime($R[0]['t']))).'</small></div>':'').'</div>';
+ return '<div class="rg-wpm">'.$head.'<svg viewBox="0 0 '.$W.' '.$H.'" role="img" aria-label="'.e('Reading speed: '.$a.' to '.$z.' words per minute').'">'.$g.'<polyline points="'.implode(' ',$pts).'" class="rg-wl"/>'.$dots.'</svg></div>';
+}
+/** v228 the pupil's own reading speed (My achievements), only after a Level 4 Fluency reading. */
+function pupil_speed_card(int $pid):string{
+ $R=rg_readings($pid);if(!$R)return '';
+ return '<section class="card rg-kid"><div class="ws-hd"><h2>'.icon('bolt').'My reading speed</h2><span class="rs-sub">From your Level 4 Fluency readings</span></div>'.rg_wpm_chart($R,true).'<p class="muted">'.(count($R)>1&&end($R)['wpm']>=$R[0]['wpm']?'You read faster than before. Great job!':'Read a little every day, and your reading speed grows.').'</p></section>';
+}
 function growth_pupil_tab(int $pid,string $first):string{
  $p=rg_pupil($pid);
  $h='<section class="card rg-card"><div class="section-heading"><div><h2>Reading growth</h2><p class="muted">Started at '.e($p['start']?level_label($p['start']):'—').' · now at '.e($p['now']?level_label($p['now']):'—').($p['up']?' · '.(int)$p['up'].' '.($p['up']===1?'level':'levels').' up':'').'</p></div></div><div class="rg-two">';
@@ -101,9 +118,7 @@ function growth_pupil_tab(int $pid,string $first):string{
   $h.='</div><div class="rg-leg"><span><i class="pre"></i>Pre-test</span><span><i class="post"></i>Post-test</span></div>';}
  $h.='</div><div class="rg-box"><h3>Level 4 Fluency: words per minute</h3>';
  if(!$p['reads'])$h.='<p class="rg-na">Not yet. Words per minute show after '.e($first).' reads in Level 4 Fluency.</p>';
- else{$R=array_slice($p['reads'],-8);$mx=max(1,max(array_column($R,'wpm')));$h.='<div class="rg-flu">';
-  foreach($R as $r)$h.='<div class="h'.(int)(round($r['wpm']/$mx*20)*5).'" title="'.e(date('M j, Y',strtotime($r['t'])).' · '.$r['wpm'].' words per minute · '.rg_n($r['acc'],'%')).'"><span>'.(int)$r['wpm'].'</span></div>';
-  $h.='</div><div class="rg-flux">';foreach($R as $i=>$r)$h.='<span>'.e(date('M j',strtotime($r['t']))).'</span>';$h.='</div>';
+ else{$h.=rg_wpm_chart($p['reads']);
   $h.='<p class="rg-acc"><b>Accuracy:</b> '.($p['acc0']===null?e(rg_n($p['reads'][0]['acc'],'%')).' <span class="rg-na">(one reading so far)</span>':rg_arrow($p['acc0'],$p['acc1'],'%')).($p['lv1']?' · <b>Reading level:</b> '.e((string)$p['lv0']).' → <b>'.e((string)$p['lv1']).'</b>':'').'</p>';}
  return $h.'</div></div><p class="muted rg-src">'.e(rg_note()).'</p></section>';
 }

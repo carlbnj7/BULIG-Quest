@@ -5,6 +5,7 @@ ob_start();
 try{
  if($_SERVER['REQUEST_METHOD']==='POST')action();
  $page=(string)($_GET['page']??'dashboard');$u=current_user();
+ if($u&&$page==='role'&&count($u['roles']??[])>1&&function_exists('rbac_must_choose')){$_SESSION['role_pop']=1;go('?page=dashboard');}   // v229 Switch role is only a popup (over Home), never a page
  if($u&&function_exists('rbac_must_choose')){if(rbac_must_choose($u)&&!in_array($page,['role','login','offline_sync','bug_updates','offline_manifest','offline_levels'],true)){rbac_start_popup($u);go('?page=dashboard');}rbac_guard_page($page);}   // v210 choose a role first; Central-only pages
  if($page==='offline_sync'){offline_sync_info();}
  if($page==='bug_updates')bugflow_poll();

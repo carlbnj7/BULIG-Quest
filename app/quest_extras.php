@@ -68,6 +68,8 @@ function needs_help_rows(int $tid):array{
   if(($low[$pid]??0)>=2)$why[]=['r','Below 2 stars on '.$low[$pid].' activities','Read those activities together'];
   $nx=next_learning_lesson($pid);$L=$nx?(int)$nx['level_id']:0;if($L&&function_exists('pt_result')){$pt=pt_result($pid,$L);if($pt['n']&&$pt['done']>=$pt['n']&&$pt['pct']<PT_PASS)$why[]=['r','Post-test '.$pt['pct'].'% (below '.PT_PASS.'%)','The missed activities are open again'];}
   if(($slow[$pid]??0)>=2)$why[]=['o','Roxanne: much slower than the class on '.$slow[$pid].' activities','Check if the words are too hard'];
+  /* v228 reading speed went down on the last 3 Level 4 Fluency readings */
+  if(function_exists('rg_readings')){$rd=array_slice(rg_readings($pid),-3);if(count($rd)===3&&$rd[0]['wpm']>$rd[1]['wpm']&&$rd[1]['wpm']>$rd[2]['wpm']&&strtotime($rd[2]['t'])>=strtotime('-30 days'))$why[]=['o','Reading speed went down 3 times: '.$rd[0]['wpm'].' → '.$rd[2]['wpm'].' words per minute','Listen to the latest Fluency reading together'];}
   if($why)$out[]=['id'=>$pid,'name'=>(string)$p['name'],'why'=>$why];}
  return $out;
 }
