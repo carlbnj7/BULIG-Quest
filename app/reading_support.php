@@ -49,17 +49,47 @@ function rs_practice_words(int $pid):array{
  $w=[];foreach(rs_readings([$pid],date('Y-m-d H:i:s',strtotime('-60 days')))[$pid]??[] as $x)foreach($x['w'] as $word){$k=mb_strtolower(trim($word,".,!?;:\"'“”‘’()"));if($k===''||mb_strlen($k)>24)continue;$w[$k]=($w[$k]??0)+1;}
  arsort($w);return array_slice($w,0,40,true);
 }
+/* ---------- v230 Practice words sent by the teacher (from the Class heatmap) ----------
+   Kept in settings (tp_words_<pupil>): no new table. The newest set replaces the older one. */
+function tp_get(int $pid):?array{try{$v=val('SELECT setting_value FROM settings WHERE setting_key=?',['tp_words_'.$pid]);}catch(Throwable $e){return null;}$d=$v?json_decode((string)$v,true):null;return is_array($d)&&!empty($d['w'])?$d:null;}
+/** Words for a pupil and a lesson: the words that were hard in Word Coach on that lesson, else the lesson's own reading words. */
+function tp_suggest(int $pid,int $lid):array{
+ $aids=array_map('intval',array_column(rows('SELECT id FROM activities WHERE lesson_id=?',[$lid]),'id'));if(!$aids)return [];$w=[];
+ foreach(rs_readings([$pid],date('Y-m-d H:i:s',strtotime('-365 days')))[$pid]??[] as $x)if(in_array($x['aid'],$aids,true))foreach($x['w'] as $word){$k=mb_strtolower(trim($word,".,!?;:\"'“”‘’()"));if($k!==''&&mb_strlen($k)<=24)$w[$k]=1;}
+ if(count($w)<4)foreach(rows('SELECT expected_text,prompt FROM activities WHERE lesson_id=? AND published=1 ORDER BY position',[$lid]) as $a)foreach(preg_split('~[^\p{L}\'-]+~u',(string)($a['expected_text']?:$a['prompt'])) as $word){$k=mb_strtolower(trim($word,"'-"));if(mb_strlen($k)>=3&&mb_strlen($k)<=16)$w[$k]=1;if(count($w)>=10)break 2;}
+ return array_slice(array_keys($w),0,10);
+}
+function tp_action():never{
+ $u=require_role('teacher');$pid=(int)($_POST['pupil']??0);own_pupil($pid);$lid=(int)($_POST['lesson']??0);
+ $words=[];foreach(preg_split('~[,\n]+~u',(string)($_POST['words']??'')) as $x){$x=mb_strtolower(trim($x));if($x!==''&&mb_strlen($x)<=24&&preg_match('~^[\p{L}\'\- ]+$~u',$x))$words[$x]=1;}
+ $words=array_slice(array_keys($words),0,15);if(!$words)fail('Type at least one word.');
+ $l=$lid?one('SELECT l.position,l.subtitle,m.level_id FROM lessons l JOIN modules m ON m.id=l.module_id WHERE l.id=?',[$lid]):null;$from=$l?lesson_display_label((int)$l['level_id'],(int)$l['position']):'';
+ q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',['tp_words_'.$pid,json_encode(['w'=>$words,'from'=>$from,'by'=>(int)$u['id'],'at'=>date('Y-m-d H:i:s')],JSON_UNESCAPED_UNICODE)]);
+ if(function_exists('notify'))notify($pid,'note','New practice words from your teacher',count($words).' '.(count($words)===1?'word':'words').' to say with Max'.($from!==''?' · '.$from:'').'.','?page=practice');
+ audit('teacher_practice',$pid.' · '.count($words).' words');
+ $name=(string)val('SELECT name FROM users WHERE id=?',[$pid]);flash('Practice words sent to '.name_case($name).'. They are in My practice words.');
+ $back=(string)($_POST['back']??'');go(preg_match('~^\?page=qcheck[\w&=%-]*$~',$back)?$back.'#heatmap':'?page=qcheck#heatmap');
+}
+/** The pupil's card: words from the teacher, first on My practice words. */
+function tp_card(int $pid):string{
+ $d=tp_get($pid);if(!$d)return '';
+ $h='<section class="card rs-pw tp-card"><div class="ws-hd"><h2>'.icon('star').'From your teacher</h2><span class="rs-sub">'.e(($d['from']??'')!==''?$d['from'].' · ':'').count($d['w']).' '.(count($d['w'])===1?'word':'words').'</span></div><ul class="rs-pwl">';
+ foreach($d['w'] as $word)$h.='<li data-word="'.e((string)$word).'">'.l1_speaker((string)$word,'Hear “'.$word.'”','rs-spk').'<b>'.e((string)$word).'</b><span class="rs-msg"></span><button type="button" class="rs-mic" aria-pressed="false" aria-label="Say “'.e((string)$word).'” to Max">'.icon('mic').'Say it</button></li>';
+ return $h.'</ul></section>';
+}
 function practice_view(array $u):void{
  $pid=(int)$u['id'];$w=rs_practice_words($pid);
  echo '<div class="pageheading"><div><span class="eyebrow">MY PRACTICE WORDS</span><h1>My practice words</h1><p class="muted">Words that were hard when you read with Word Coach. Tap a word to hear Max say it. Then say it too.</p></div></div>';
- if(!$w){echo friend_say('max','thumbs','You have no practice words yet. When a word is hard in Word Coach, I will keep it here for you.').'<a class="btn primary" href="?page=lessons">'.icon('book').'Go to my lessons</a>';return;}
+ $tp=tp_card($pid);
+ if(!$w&&$tp===''){echo friend_say('max','thumbs','You have no practice words yet. When a word is hard in Word Coach, I will keep it here for you.').'<a class="btn primary" href="?page=lessons">'.icon('book').'Go to my lessons</a>';return;}
+ if(!$w){echo friend_say('max','mic','Your teacher picked these words for you. Tap the speaker, then tap Say it!').'<div class="rs-practice">'.$tp.'</div>';return;}
  echo friend_say('max','mic','Tap the speaker to hear the word. Then tap Say it and say the word to me. You are doing great!');
- echo '<div class="rs-practice"><section class="card rs-pw"><div class="ws-hd"><h2>'.count($w).' '.(count($w)===1?'word':'words').' to practise</h2><span class="rs-sub" data-rs-done></span></div><ul class="rs-pwl">';
+ echo '<div class="rs-practice">'.$tp.'<section class="card rs-pw"><div class="ws-hd"><h2>'.count($w).' '.(count($w)===1?'word':'words').' to practise</h2><span class="rs-sub" data-rs-done></span></div><ul class="rs-pwl">';
  foreach($w as $word=>$n)echo '<li data-word="'.e((string)$word).'">'.l1_speaker((string)$word,'Hear “'.$word.'”','rs-spk').'<b>'.e((string)$word).'</b><span class="rs-msg">'.($n>1?$n.' times':'').'</span><button type="button" class="rs-mic" aria-pressed="false" aria-label="Say “'.e((string)$word).'” to Max">'.icon('mic').'Say it</button></li>';
  echo '</ul><p class="muted rs-note">'.icon('info').'This is practice only. Nothing is recorded or sent to your teacher.</p></section></div>';
 }
 function rs_pupil_link(int $pid):string{
- $n=count(rs_practice_words($pid));if(!$n)return '';
+ $n=count(rs_practice_words($pid))+count(tp_get($pid)['w']??[]);if(!$n)return '';
  return '<a class="card rs-plink" href="?page=practice"><span class="rs-pic">'.icon('sound').'</span><span><b>My practice words</b><small>'.$n.' '.($n===1?'word':'words').' to say with Max</small></span>'.icon('chev').'</a>';
 }
 

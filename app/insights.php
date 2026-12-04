@@ -25,9 +25,18 @@ function qc_heatmap(int $tid,int $level,int $grade,bool $graded,int $cur):string
  foreach($L as $l)$h.='<th scope="col"'.((int)$l['id']===$cur?' class="cur"':'').'><a href="?page=qcheck&amp;level='.$level.'&amp;grade='.$grade.'&amp;lesson='.(int)$l['id'].'" title="'.e(lesson_display_label($level,(int)$l['position']).' · '.$l['subtitle']).'">L'.(int)$l['position'].'</a></th>';
  $h.='</tr></thead><tbody>';
  foreach($P as $p){$pid=(int)$p['id'];$h.='<tr><th scope="row"><a href="?page=pupil&amp;id='.$pid.'&amp;tab=answers">'.e($p['name']).'</a></th>';
-  foreach($L as $l){$v=$S[$pid][(int)$l['id']]??null;$h.='<td><a class="qc-hc '.$tone($v).'" href="?page=qcheck&amp;level='.$level.'&amp;grade='.$grade.'&amp;lesson='.(int)$l['id'].'" title="'.e($p['name'].' · '.lesson_display_label($level,(int)$l['position']).' · '.($v===null?'not yet':$v.'%')).'">'.($v===null?'':$v).'</a></td>';}
+  foreach($L as $l){$v=$S[$pid][(int)$l['id']]??null;$lbl=lesson_display_label($level,(int)$l['position']);$qurl='?page=qcheck&level='.$level.'&grade='.$grade.'&lesson='.(int)$l['id'];
+   /* v230 below 60%: the box opens "Send practice words" (the words that were hard, ready to send) */
+   if($v!==null&&$v<60&&function_exists('tp_suggest'))$h.='<td><button type="button" class="qc-hc '.$tone($v).'" data-tp="'.e(json_encode(['p'=>$pid,'n'=>name_case((string)$p['name']),'l'=>(int)$l['id'],'t'=>$lbl.' · '.$l['subtitle'],'v'=>$v,'w'=>tp_suggest($pid,(int)$l['id']),'q'=>$qurl],JSON_UNESCAPED_UNICODE)).'" title="'.e($p['name'].' · '.$lbl.' · '.$v.'% · send practice words').'">'.$v.'</button></td>';
+   else $h.='<td><a class="qc-hc '.$tone($v).'" href="'.e($qurl).'" title="'.e($p['name'].' · '.$lbl.' · '.($v===null?'not yet':$v.'%')).'">'.($v===null?'':$v).'</a></td>';}
   $h.='</tr>';}
- return $h.'</tbody></table></div><div class="qc-hleg"><span><i class="a"></i>80% and up</span><span><i class="b"></i>60–79%</span><span><i class="c"></i>40–59%</span><span><i class="d"></i>Below 40%</span><span><i class="na"></i>Not yet</span><span class="muted">Tap a box to see that lesson’s questions.</span></div></section>';
+ return $h.'</tbody></table></div><div class="qc-hleg"><span><i class="a"></i>80% and up</span><span><i class="b"></i>60–79%</span><span><i class="c"></i>40–59%</span><span><i class="d"></i>Below 40%</span><span><i class="na"></i>Not yet</span><span class="muted">Tap a box to see that lesson’s questions. Orange and red boxes let you send practice words.</span></div>'
+  .'<div class="role-pop wn-shade qc-tp" data-tp-pop hidden role="dialog" aria-modal="true" aria-labelledby="tp-t"><div class="rp-box tp-box"><div class="wn-tape" aria-hidden="true"></div><img class="rp-claude" src="'.e(friend_img('max','mic')).'" alt="Max the Listener" width="150" height="260"><div class="rp-body">'
+  .'<span class="wn-badge">'.icon('sound').'PRACTICE WORDS</span><h2 id="tp-t" data-tp-title>Send practice words</h2><p class="wn-say" data-tp-sub></p>'
+  .'<form method="post" class="tp-form">'.csrf_field().'<input type="hidden" name="action" value="tp_assign"><input type="hidden" name="pupil" data-tp-pupil><input type="hidden" name="lesson" data-tp-lesson><input type="hidden" name="back" value="'.e('?page=qcheck&level='.$level.'&grade='.$grade.'&lesson='.$cur).'">'
+  .'<label class="tp-lab">Words to practise <small>(separate with commas; up to 15)</small><textarea name="words" rows="3" maxlength="400" data-tp-words required></textarea></label>'
+  .'<p class="muted tp-hint">They appear first in the pupil’s <b>My practice words</b>, where Max helps them say each word. The pupil gets a notification.</p>'
+  .'<div class="buttonrow"><button class="btn primary">'.icon('check').'<span data-tp-send>Send</span></button><a class="btn secondary" data-tp-q href="#">'.icon('chart').'See the questions</a><button type="button" class="btn quiet" data-tp-close>Cancel</button></div></form></div><div class="wn-tape wn-tape-b" aria-hidden="true"></div></div></div></section>';
 }
 function qcheck_view(array $u):void{
  $tid=(int)$u['id'];
@@ -102,4 +111,43 @@ function pupil_report_view(array $u):void{
  if($notes){echo '<ul class="rp-notes">';foreach($notes as $nt)echo '<li><b>'.e($nt['title']).':</b> '.e($nt['feedback']).'</li>';echo '</ul>';}
  echo '<div class="rp-lines" aria-hidden="true"><span></span><span></span></div>';
  echo '<footer class="rp-sign"><div><span></span>Teacher</div><div><span></span>Parent or guardian</div></footer></article>';
+}
+
+/* ---------- v230 Weekly teacher summary: every Friday (until Sunday) the teacher gets one note with the week ---------- */
+/** The numbers of this week (Monday to now) for one teacher's active pupils. */
+function week_summary(int $tid):array{
+ $mon=date('Y-m-d',strtotime('monday this week'));
+ $ids=array_map('intval',array_column(rows('SELECT u.id FROM users u JOIN teacher_pupils t ON t.pupil_id=u.id WHERE t.teacher_id=? AND u.active=1 AND u.role=\'pupil\'',[$tid]),'id'));
+ if(function_exists('is_tester'))$ids=array_values(array_filter($ids,fn($i)=>!is_tester($i)));
+ $S=['pupils'=>count($ids),'learned'=>0,'lessons'=>0,'idle'=>[],'verify'=>0,'help'=>0,'from'=>$mon];
+ if(!$ids)return $S;$in=implode(',',$ids);
+ $on=array_map('intval',array_column(rows("SELECT DISTINCT pupil_id FROM learning_days WHERE pupil_id IN ($in) AND day>=?",[$mon]),'pupil_id'));
+ $S['learned']=count($on);
+ $S['lessons']=(int)val("SELECT COUNT(*) FROM pupil_progress WHERE pupil_id IN ($in) AND completed_at>=?",[$mon]);
+ $S['idle']=array_column(rows("SELECT name FROM users WHERE id IN ($in)".($on?' AND id NOT IN ('.implode(',',$on).')':'').' ORDER BY name LIMIT 50'),'name');
+ if(function_exists('rv_ready')&&rv_ready())$S['verify']=(int)val("SELECT COUNT(*) FROM reading_verifications WHERE pupil_id IN ($in) AND state IN ('pending','missing')");
+ if(notif_ready())$S['help']=(int)val("SELECT COUNT(*) FROM notifications WHERE user_id=? AND kind='help' AND created_at>=?",[$tid,$mon]);
+ return $S;
+}
+/** One line for the note. */
+function week_summary_text(array $S):string{
+ $p=fn($n,$a,$b)=>$n.' '.($n===1?$a:$b);
+ return $p($S['learned'],'pupil','pupils').' of '.$S['pupils'].' learned this week · '.$p($S['lessons'],'lesson','lessons').' finished · '.(count($S['idle'])?$p(count($S['idle']),'pupil needs','pupils need').' you':'everyone learned').($S['verify']?' · '.$p($S['verify'],'reading','readings').' to verify':'');
+}
+/** On Friday, Saturday or Sunday, the first visit of the week saves the note (no scheduled task needed). */
+function week_summary_note(int $tid):void{
+ if((int)date('N')<5||!notif_ready())return;$tag='?page=dashboard&week='.date('o-W').'#week';
+ if(val("SELECT 1 FROM notifications WHERE user_id=? AND kind='week' AND url=?",[$tid,$tag]))return;
+ $S=week_summary($tid);if(!$S['pupils'])return;
+ notify($tid,'week','Your week with your class',week_summary_text($S),$tag);
+}
+/** The card on the teacher's home on Friday to Sunday, or when opened from the note. */
+function week_summary_card(int $tid):string{
+ if((int)date('N')<5&&empty($_GET['week']))return '';$S=week_summary($tid);if(!$S['pupils'])return '';
+ $idle=$S['idle'];$more=count($idle)>6?' and '.(count($idle)-6).' more':'';
+ $tile=fn($ic,$n,$t,$cls='')=>'<div class="wk-t'.($cls?' '.$cls:'').'">'.icon($ic).'<b>'.$n.'</b><span>'.$t.'</span></div>';
+ return '<section class="card wk-card" id="week"><div class="ws-hd"><h2>'.icon('cal').'Your week with your class</h2><span class="muted">Since Monday, '.e(date('M j',strtotime($S['from']))).'</span></div>'
+  .'<div class="wk-tiles">'.$tile('fire',$S['learned'].'<small>/'.$S['pupils'].'</small>','learned this week').$tile('book',$S['lessons'],'lessons finished').$tile('hand',count($idle),count($idle)===1?'pupil needs you':'pupils need you',count($idle)?'warn':'').$tile('mic',$S['verify'],'readings to verify',$S['verify']?'warn':'').'</div>'
+  .($idle?'<p class="wk-idle"><b>Not yet this week:</b> '.e(implode(', ',array_slice($idle,0,6))).e($more).'. A short check-in on Monday helps.</p>':'<p class="wk-idle ok">Everyone learned this week. Well done!</p>')
+  .'<div class="wk-acts">'.($S['verify']?'<a class="btn small" href="?page=reading_reviews&amp;show=pending&amp;quick=1">'.icon('play').'Quick review</a>':'').'<a class="btn secondary small" href="?page=qcheck#heatmap">'.icon('chart').'Class heatmap</a></div></section>';
 }

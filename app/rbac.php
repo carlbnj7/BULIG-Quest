@@ -130,7 +130,7 @@ function rbac_bug_admins():array{
 function rbac_guard_page(string $page):void{
  $u=current_user();if(!$u||($u['role']??'')!=='admin')return;
  foreach(ROLE_CAP_PAGES as $cap=>$pgs)if(in_array($page,$pgs,true)&&!rbac_can($cap))fail('Your role ('.(ROLES[$u['active_role']??'central_admin'][0]??'').') cannot open this page.'.($cap==='teachers'?' Teachers are managed by the School Admin.':''),403);
- if(in_array($page,['studio_review','bugs','bugs_csv','cleanup','activity_log','backup_csv','backup_sql','log_csv','ids_backup'],true)&&($u['active_role']??'central_admin')!=='central_admin')fail('Only the Division Admin can open this page.',403);
+ if(in_array($page,['studio_review','bugs','bugs_csv','cleanup','activity_log','backup_csv','backup_sql','backup_auto','log_csv','ids_backup'],true)&&($u['active_role']??'central_admin')!=='central_admin')fail('Only the Division Admin can open this page.',403);
 }
 
 /** v211 Keeps existing data: the municipalities and districts already saved in Settings (Schools page) become
@@ -402,6 +402,7 @@ function monitor_dashboard(array $u):void{
  if(function_exists('backup_remind_card'))echo backup_remind_card();
  if(($u['active_role']??'')==='central_admin'&&!(function_exists('demo_hidden')&&demo_hidden('errors'))&&function_exists('sys_errors')&&sys_errors(1))echo sys_errors_card(false,1);   // v222 the Division Admin sees only the last 24 hours   // v217 the error log (the System Developer clears it)
  if(function_exists('growth_by_grade_card'))echo growth_by_grade_card(" AND u.school_id IN ($in)");   // v216
+ if(function_exists('growth_by_school_card'))echo growth_by_school_card(" AND u.school_id IN ($in)");   // v230 compare schools
  if(!$vo&&!(function_exists('demo_hidden')&&demo_hidden('org')))echo role_manage_panel($u);   // v223 panel demo
  echo admin_kpis([['school',count($S),count($S)===1?'School':'Schools','',false],['user',$teachers,'Teachers','',false],['people',number_format($pupils),'Pupils','',false],['fire',number_format($active),'Learned this week',$pupils?round($active/$pupils*100).'% of pupils':'',false],['book',number_format($lessons),'Lessons finished this week','',false],['mic',number_format($wait),'Readings waiting for teachers','',false]]);
  /* pupils by reading level */

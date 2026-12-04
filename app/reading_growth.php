@@ -161,3 +161,18 @@ function growth_by_grade_card(string $where,string $link=''):string{
  if(!$R)return $h.'<p class="rg-na">Not yet. This fills in when pupils answer pre-tests and post-tests.</p></section>';
  return $h.'<div class="rg-bars">'.$rows.'</div><div class="rg-leg"><span><i class="pre"></i>Pre-test</span><span><i class="post"></i>Post-test</span></div><div class="qx-chips"><span>'.number_format($tp).' '.($tp===1?'pupil':'pupils').' took a post-test</span></div><p class="muted rg-src">Averages of every answered pre-test and post-test, marked with the module answer keys. Pupils who answered only one of them still count in that bar.</p></section>';
 }
+
+/* ---------- v230 Compare schools: pre-test to post-test by school (administrators with more than one school) ---------- */
+function growth_by_school_card(string $where):string{
+ $R=[];foreach(rows("SELECT s.id,COALESCE(NULLIF(s.name,''),s.code) name,s.district,a.phase,SUM(c.score) sc,SUM(c.max_score) m,COUNT(DISTINCT c.pupil_id) n FROM activity_completion c JOIN activities a ON a.id=c.activity_id AND a.phase IN ('pre','post') JOIN users u ON u.id=c.pupil_id AND u.active=1 AND u.role='pupil' JOIN schools s ON s.id=u.school_id WHERE c.status IN ('completed','approved') AND c.max_score>0".$where." GROUP BY s.id,name,s.district,a.phase") as $r){$i=(int)$r['id'];$R[$i]['name']=(string)$r['name'];$R[$i]['district']=trim((string)$r['district']);$R[$i][$r['phase']]=['pct'=>round((float)$r['sc']/(float)$r['m']*100),'n'=>(int)$r['n']];}
+ $all=(int)val("SELECT COUNT(DISTINCT u.school_id) FROM users u WHERE u.role='pupil' AND u.active=1 AND u.school_id IS NOT NULL".$where);
+ if($all<2)return '';   // one school: the card by grade already says it
+ $h='<section class="card rg-card rg-school rg-cmp"><div class="ws-hd"><h2>'.icon('school').'Compare schools</h2><span class="rs-sub">Pre-test to post-test, all grades</span></div>';
+ if(!$R)return $h.'<p class="rg-na">Not yet. This fills in when pupils answer pre-tests and post-tests.</p></section>';
+ uasort($R,function($a,$b){$ga=isset($a['pre'],$a['post'])?$a['post']['pct']-$a['pre']['pct']:-999;$gb=isset($b['pre'],$b['post'])?$b['post']['pct']-$b['pre']['pct']:-999;return [$gb,$a['name']]<=>[$ga,$b['name']];});
+ $rows='';$D=[];
+ foreach($R as $x){$a=$x['pre']['pct']??null;$b=$x['post']['pct']??null;if($x['district']!==''&&$a!==null&&$b!==null){$D[$x['district']][]=$b-$a;}
+  $rows.='<div class="rg-row"><b title="'.e($x['name']).'">'.e($x['name']).($x['district']!==''?'<small>'.e($x['district']).'</small>':'').'</b><div class="rg-bar">'.($a!==null?'<span class="pre w'.(int)(round($a/5)*5).'">'.$a.'%</span>':'').($b!==null?'<span class="post w'.(int)(round($b/5)*5).'">'.$b.'%</span>':'').'</div>'.($a!==null&&$b!==null?'<span class="'.($b>=$a?'rg-up':'rg-dn').'">'.($b>=$a?'+':'').($b-$a).'</span>':'<span class="rg-na">'.($a===null?'no pre-test yet':'no post-test yet').'</span>').'</div>';}
+ $chips='';if(count($D)>1){foreach($D as $k=>$v)$D[$k]=round(array_sum($v)/count($v));arsort($D);foreach($D as $k=>$v)$chips.='<span>'.e($k).': '.($v>=0?'+':'').$v.' points</span>';}
+ return $h.'<div class="rg-bars">'.$rows.'</div><div class="rg-leg"><span><i class="pre"></i>Pre-test</span><span><i class="post"></i>Post-test</span></div>'.($chips?'<div class="qx-chips">'.$chips.'</div>':'').'<p class="muted rg-src">Schools with the biggest growth come first. The number is the change in points from pre-test to post-test.</p></section>';
+}

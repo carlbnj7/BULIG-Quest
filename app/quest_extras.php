@@ -162,5 +162,6 @@ function continue_card(int $pid):string{
 function backup_remind_card():string{
  $u=current_user();if(!$u||($u['role']??'')!=='admin'||!empty($u['view_only']))return '';
  $b=admin_setting('last_backup_at','');$d=$b===''?null:admin_days_since($b);if($d!==null&&$d<30)return '';
+ if(function_exists('auto_backups')&&($ab=auto_backups()[0]??null)&&$ab['time']>=time()-3*86400)return '';   // v230 the server saves a backup each night: no reminder needed
  return '<section class="card qx-card qx-mission bk-remind"><img class="qx-ch" src="'.e(friend_img('jarvis','idea')).'" alt="" width="90" height="90"><div class="qx-mt"><span class="eyebrow">JARVIS · BACKUP REMINDER</span><h2>'.($d===null?'No backup downloaded yet':'Last backup: '.$d.' days ago').'</h2><p class="muted qx-tip">Download a backup once a month, and keep it on a USB drive or in Google Drive.</p><div class="buttonrow"><a class="btn primary" href="?page=print#pc-backup">'.icon('download').'Download a backup</a></div></div></section>';
 }

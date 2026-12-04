@@ -11,7 +11,7 @@
    Pre-test and post-test: Level 4 = the oral reading score of the pre-test and post-test passages; other levels =
    right answers ÷ points of the level's pre-test and post-test activities (the post-test as pt_result()). */
 
-const SR_PARTS=['sum'=>'Level summary','pp'=>'Pre-test and post-test','irl'=>'Phil-IRI reading profile','rt'=>'What to re-teach','help'=>'Pupils needing help','act'=>'Activity and attendance'];
+const SR_PARTS=['sum'=>'Level summary','pp'=>'Pre-test and post-test','irl'=>'Phil-IRI reading profile','rt'=>'What to re-teach','help'=>'Pupils needing help','act'=>'Activity and attendance','heat'=>'Class heatmap and reading speed'];
 
 /** Score % of one phase of a level for a pupil: null when nothing is answered (post-test: until every activity is). */
 function sr_phase_pct(int $pid,int $level,int $grade,string $phase):?float{
@@ -150,6 +150,22 @@ function sr_reteach(array $D,string $t):string{
  }
  return sr_page($h,$D,'What to Re-teach','Least-learned skills of the section in this level',$t);
 }
+/** v230 Class heatmap (every pupil x every lesson of the level, by score) and each pupil's reading speed (Level 4 Fluency). */
+function sr_heat(array $D,string $t):string{
+ $L=$D['lessons'];$P=$D['pupils'];$S=[];
+ if($L&&$P){$lids=implode(',',array_map(fn($l)=>(int)$l['id'],$L));$pids=implode(',',array_map(fn($p)=>(int)$p['id'],$P));
+  foreach(rows("SELECT c.pupil_id,a.lesson_id,SUM(c.score) s,SUM(c.max_score) m FROM activity_completion c JOIN activities a ON a.id=c.activity_id WHERE c.pupil_id IN ($pids) AND a.lesson_id IN ($lids) AND c.status IN ('completed','approved') AND c.max_score>0 GROUP BY c.pupil_id,a.lesson_id") as $r)$S[(int)$r['pupil_id']][(int)$r['lesson_id']]=round((float)$r['s']/(float)$r['m']*100);}
+ /* only lessons somebody answered, so the page fits (at most 14 by lesson order) */
+ if($S){$used=[];foreach($S as $x)foreach(array_keys($x) as $k)$used[$k]=1;$L=array_values(array_filter($L,fn($l)=>isset($used[(int)$l['id']])));}else $L=[];$L=array_slice($L,0,14);
+ $tone=fn($v)=>$v===null?'na':($v>=80?'a':($v>=60?'b':($v>=40?'c':'d')));
+ $h='<p class="sd-lead">Each box is a pupil’s score on a lesson. <b>Green</b> 80% and up · <b>Yellow</b> 60–79% · <b>Orange</b> 40–59% · <b>Red</b> below 40% · blank: not yet.</p>';
+ $h.='<table class="sd-tbl sd-heat"><thead><tr><th>No.</th><th>Name of pupil</th>';foreach($L as $l)$h.='<th title="'.e((string)($l['title']??'')).'">L'.(int)($l['position']??0).'</th>';$h.='<th>Words per minute<br><small>first → latest</small></th></tr></thead><tbody>';
+ foreach($P as $p){$pid=(int)$p['id'];$h.='<tr><td>'.$p['no'].'</td><td class="sd-name">'.e($p['name']).'</td>';
+  foreach($L as $l){$v=$S[$pid][(int)$l['id']]??null;$h.='<td><span class="sd-hc '.$tone($v).'">'.($v===null?'':$v).'</span></td>';}
+  $rd=function_exists('rg_readings')?rg_readings($pid):[];$h.='<td>'.($rd?(count($rd)>1?(int)$rd[0]['wpm'].' → <b>'.(int)end($rd)['wpm'].'</b>':'<b>'.(int)$rd[0]['wpm'].'</b>'):'—').'</td></tr>';}
+ if(!$P)$h.='<tr><td colspan="'.(count($L)+3).'">No pupils in this section yet.</td></tr>';
+ return sr_page($h.'</tbody></table>'.sr_signs($t),$D,'Class Heatmap and Reading Speed','Scores by lesson, and words per minute from Level 4 Fluency',$t);
+}
 function sr_help(array $D,string $t):string{
  $need=[];$week=date('Y-m-d',strtotime('-7 days'));
  foreach($D['pupils'] as $p){$r=[];
@@ -189,7 +205,7 @@ function section_report_view(array $u):void{
  echo '<div class="no-print rc-actions"><div><span class="eyebrow">SECTION DATA REPORT</span><h1>Grade '.$D['grade'].' – '.e($sec['name']).' · '.e(level_label($level)).'</h1><p class="muted">'.count($D['pupils']).' '.(count($D['pupils'])===1?'pupil':'pupils').' · '.count($parts).' '.(count($parts)===1?'page':'pages').'. Check the pages, then print or save as PDF. Sign the summary after printing.</p>'
   .(!$logos?'<p class="rc-tip">'.icon('info').'The Division and school logos print in the circles once your administrator uploads them in Settings → School info.</p>':'').'</div>'
   .'<div class="rc-btns"><a class="btn quiet" href="?page=print#pc-sd">'.icon('arrow','flip').'Back</a><button type="button" class="btn primary" data-print>'.icon('download').'Print or save as PDF</button></div></div>';
- $make=['sum'=>'sr_summary','pp'=>'sr_prepost','irl'=>'sr_irl','rt'=>'sr_reteach','help'=>'sr_help','act'=>'sr_activity'];
+ $make=['sum'=>'sr_summary','pp'=>'sr_prepost','irl'=>'sr_irl','rt'=>'sr_reteach','help'=>'sr_help','act'=>'sr_activity','heat'=>'sr_heat'];
  echo '<div class="sd-wrap" data-pages="'.count($parts).'">';foreach($parts as $k)echo $make[$k]($D,$t);echo '</div>';
 }
 /** The Print centre card. */
@@ -198,7 +214,7 @@ function section_report_card(array $secs,callable $img):string{
  $lv='';foreach(rows('SELECT id FROM bulig_levels WHERE published=1 ORDER BY '.level_order_sql('id')) as $l)$lv.='<option value="'.(int)$l['id'].'">'.e(level_label((int)$l['id'])).'</option>';
  $sc='';foreach($secs as $s)$sc.='<option value="'.(int)$s['id'].'">Grade '.(int)$s['grade_level'].' · '.e($s['name']).'</option>';
  $mo='';for($i=0;$i<3;$i++){$m=date('Y-m',strtotime(date('Y-m-01').' -'.$i.' month'));$mo.='<option value="'.$m.'">'.date('F Y',strtotime($m.'-01')).'</option>';}
- $help=['sum'=>'Every pupil: lessons, pre-test, post-test, passed','pp'=>'How much each pupil improved','irl'=>'Level 4 only: miscues, score, reading level','rt'=>'Least-learned skills and hardest lessons','help'=>'Intervention list with next steps','act'=>'Days active, activities, last sign-in'];
+ $help=['sum'=>'Every pupil: lessons, pre-test, post-test, passed','pp'=>'How much each pupil improved','irl'=>'Level 4 only: miscues, score, reading level','rt'=>'Least-learned skills and hardest lessons','help'=>'Intervention list with next steps','act'=>'Days active, activities, last sign-in','heat'=>'Every pupil × lesson by colour, and words per minute'];
  $ch='';foreach(SR_PARTS as $k=>$label)$ch.='<label><input type="checkbox" name="p[]" value="'.$k.'"'.($k!=='act'?' checked':'').'><span>'.e($label).'<small>'.e($help[$k]).'</small></span></label>';
  return print_card('pc-sd',$img('section-report'),'Section data report','All the results of one section in one level, for the school head, LAC sessions or parents’ meetings.',
   '<form method="get" class="pc-form"><input type="hidden" name="page" value="section_report"><label class="pc-for">Section<select name="section">'.$sc.'</select></label><label class="pc-for">Level<select name="level">'.$lv.'</select></label><div class="sd-pick">'.$ch.'</div><label class="pc-for">Month for activity and attendance<select name="month">'.$mo.'</select></label><div class="pc-btns"><button class="btn primary">'.icon('print').'Print report</button></div></form>','','NEW');

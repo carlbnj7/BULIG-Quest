@@ -35,7 +35,7 @@ try{
   $n=(int)($_GET['n']??1);$p=one('SELECT * FROM source_pages WHERE page_number=?',[$n]);if(!$p)fail('Page not found.',404);head('Official module · page '.$n,'source-page');echo '<main><a class="btn secondary" href="?page=dashboard">Back to dashboard</a><h1>Official Level 1 module · PDF page '.$n.'</h1><img src="'.e($p['image_path']).'" alt="Original module page '.$n.'"><details><summary>Extracted text</summary><pre class="source-text">'.e($p['text_content']).'</pre></details></main>';foot();
   }
  }
- elseif(in_array($page,['report_csv','log_csv','backup_csv','backup_sql'],true)){require_role('admin');['report_csv'=>'admin_report_csv','log_csv'=>'admin_log_csv','backup_csv'=>'admin_backup_csv','backup_sql'=>'admin_backup_sql'][$page]();}
+ elseif(in_array($page,['report_csv','log_csv','backup_csv','backup_sql','backup_auto'],true)){require_role('admin');['report_csv'=>'admin_report_csv','log_csv'=>'admin_log_csv','backup_csv'=>'admin_backup_csv','backup_sql'=>'admin_backup_sql','backup_auto'=>'admin_backup_auto'][$page]();}
  elseif($page==='ids_backup'||$page==='ids_csv'){require_role('admin');account_ids_download($page==='ids_backup'?'backup':'csv');}
  elseif($page==='msg_media'){media_open($u);}
  elseif($page==='chat_media'){chat_media($u);}

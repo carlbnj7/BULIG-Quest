@@ -480,6 +480,7 @@ def run_pages(acc):
     test_reading_verification(acc)
     test_checkpoint_video(acc)
     test_v228_insights(acc)
+    test_v230_tools(acc)
 
 
 def jget(text):
@@ -1871,6 +1872,45 @@ def test_v228_insights(acc):
     st,_,text=p.req('?page=achievements')
     check('The pupil sees My reading speed on My achievements',st==200 and 'my reading speed' in text.lower(),str(st))
     q(f"DELETE FROM fluency_log WHERE pupil_id={pid}")
+
+def test_v230_tools(acc):
+    """v230 Practice words from the heatmap, quick review, weekly summary, compare schools, automatic backups, heatmap in the Section Data Report."""
+    section('Practice words, quick review, weekly summary and backups')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    t,p,o=Client(),Client(),Client()
+    t.login('teacher',acc['teacher']['id'],acc['teacher']['pw']);p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw'])
+    pid=int(acc['pupil1']['uid'])
+    st,_,text=t.req('index.php',{'action':'tp_assign','csrf':t.token('?page=qcheck'),'pupil':pid,'lesson':0,'words':'cat, Hat\nsun, <b>bad</b>','back':'?page=qcheck'})
+    saved=q(f"SELECT setting_value FROM settings WHERE setting_key='tp_words_{pid}'")
+    check('A teacher sends practice words to their pupil',st==200 and '"cat"' in saved and '"hat"' in saved and 'bad' not in saved,saved[:120])
+    st,_,text=p.req('?page=practice')
+    check('The pupil sees From your teacher with the words',st==200 and 'from your teacher' in text.lower() and '>cat<' in text,str(st))
+    check('The pupil gets a notification about the new words',q(f"SELECT COUNT(*) FROM notifications WHERE user_id={pid} AND title LIKE 'New practice words%'")!='0')
+    st,_,text=t.req('index.php',{'action':'tp_assign','csrf':t.token('?page=qcheck'),'pupil':999999,'lesson':0,'words':'cat'})
+    check('Practice words cannot go to a pupil who is not yours',q("SELECT COUNT(*) FROM settings WHERE setting_key='tp_words_999999'")=='0')
+    q(f"DELETE FROM settings WHERE setting_key='tp_words_{pid}'")
+    st,_,text=t.req('?page=reading_reviews&show=pending&quick=1')
+    check('Quick review opens with its bar',st==200 and 'rv-qbar' in text,str(st))
+    st,_,text=t.req('?page=dashboard&week=1')
+    check('Teacher Home shows the weekly summary when opened from the note',st==200 and 'id="week"' in text and 'learned this week' in text,str(st))
+    m=re.search(r'id="pc-sd".*?<select name="section"><option value="(\d+)"',t.req('?page=print')[2],re.S)
+    if m:
+        sid=m.group(1)
+        st,_,text=t.req(f'?page=section_report&section={sid}&level=6&p[]=heat')
+        check('The Section Data Report has the Class Heatmap page',st==200 and 'sd-heat' in text,str(st))
+    o.login('admin',acc['admin']['id'],acc['admin']['pw'])
+    st,_,text=o.req('?page=backup_auto')
+    check('Last night backup download says when there is none yet',st==404,str(st))
+    out=subprocess.run(['php','cron/backup.php'],capture_output=True,text=True,env=env())
+    import glob,gzip
+    files=sorted(glob.glob(os.path.join(ROOT,'storage/backups/auto/BULIG-auto-*.sql.gz')))
+    ok=bool(files) and b'CREATE TABLE' in gzip.open(files[-1]).read(400000)
+    check('The nightly backup saves the database as a .sql.gz file',out.returncode==0 and ok,(out.stdout+out.stderr)[-300:])
+    st,_,text=o.req('?page=backup_auto')
+    check('The administrator downloads last night\'s backup',st==200 and text[:2]!='<!',str(st))
+    st,_,text=t.req('?page=backup_auto')
+    check('A teacher cannot download a backup',st!=200 or 'CREATE TABLE' not in text,str(st))
+    for f in files:os.remove(f)
 
 def main():
     os.chdir(ROOT)

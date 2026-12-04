@@ -25,7 +25,7 @@ function action():void{
  if(str_starts_with($action,'studio_'))studio_action($action);
  if(str_starts_with($action,'sys_'))sys_action($action);   // v217 System Developer: run the missing SQL
  if(str_starts_with($action,'ce_'))ce_action($action);
- if($action==='cpv_save')cpv_action($action);   // video at checkpoints (teacher)
+ if($action==='cpv_save')cpv_action($action); if($action==='tp_assign')tp_action();   // v230 practice words from the Class heatmap   // video at checkpoints (teacher)
  if($action==='wf_check'){$cu=current_user();if(!$cu)fail('Please sign in.',401);word_filter_live($cu);}
  if($action==='wf_save'||$action==='wf_try')word_filter_action($action);   // panel revision: message safety word lists   // panel revision: the Administrator changes modules and activities
  if($action==='tk_design'){$t=require_role('teacher');$d=(string)($_POST['design']??'b');if(!function_exists('id_design')||!isset(ID_THEMES[$d]))$d='b';q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',['tk_design_'.(int)$t['id'],$d]);flash('Ticket design saved.');go('?page=cards'.(isset($_POST['section'])?'&section='.(int)$_POST['section']:''));}   // v216   // v215 Content Studio (app/studio.php)

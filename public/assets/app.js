@@ -1345,3 +1345,16 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-qx-ov-close]'))
  const show=k=>{parts.forEach(([l,el],i)=>{const on=l.toLowerCase()===k;el.hidden=!on;nav.children[i].classList.toggle('on',on);nav.children[i].setAttribute('aria-selected',on?'true':'false');});try{sessionStorage.setItem('bulig-th-tab',k);}catch(e){}};
  parts.forEach(([l,el],i)=>{const b=document.createElement('button');b.type='button';b.className='pt-tab';b.setAttribute('role','tab');b.textContent=l;const n=el.querySelectorAll('.ah-li.hot,.qx-hrow,.rs-row').length;if(n&&l!=='Today'){const c=document.createElement('b');c.textContent=n;b.append(c);}b.addEventListener('click',()=>show(l.toLowerCase()));nav.append(b);});
  hero.after(nav);if(!parts.some(([l])=>l.toLowerCase()===key))key=parts[0][0].toLowerCase();show(key);})();
+
+/* v230 Verify readings: a quick reason chip fills the note (the teacher can still change it) */
+document.addEventListener('click',e=>{const c=e.target.closest('[data-rv-reason]');if(!c)return;const t=c.closest('form').querySelector('textarea[name=reason]');if(t){t.value=c.dataset.rvReason;t.focus();}});
+
+/* v230 Class heatmap: an orange or red box opens "Send practice words" for that pupil and lesson */
+(()=>{const pop=document.querySelector('[data-tp-pop]');if(!pop)return;const $=s=>pop.querySelector(s);let last=null;
+ const close=()=>{pop.hidden=true;if(last)last.focus();};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-tp]');if(b){let d;try{d=JSON.parse(b.dataset.tp);}catch(x){return;}last=b;
+   $('[data-tp-title]').textContent='Send practice words to '+d.n.split(' ')[0];$('[data-tp-sub]').innerHTML='';const s=document.createElement('span');s.innerHTML='<b>Max the Listener:</b> ';$('[data-tp-sub]').append(s,document.createTextNode(d.n+' got '+d.v+'% on '+d.t+'. '+(d.w.length?'Here are the words to practise. You can change them.':'Type the words to practise.')));
+   $('[data-tp-pupil]').value=d.p;$('[data-tp-lesson]').value=d.l;$('[data-tp-words]').value=d.w.join(', ');$('[data-tp-q]').href=d.q;$('[data-tp-send]').textContent='Send to '+d.n.split(' ')[0];
+   pop.hidden=false;$('[data-tp-words]').focus();return;}
+  if(!pop.hidden&&(e.target===pop||e.target.closest('[data-tp-close]')))close();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close();});})();

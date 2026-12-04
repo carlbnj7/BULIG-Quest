@@ -147,11 +147,11 @@ body.role-pupil.view-calendar .main .pf-cal-panel{border:1.5px solid #e6eee0!imp
 html.dark body.role-pupil.view-calendar .main .pf-cal-panel{border-color:rgba(255,255,255,.1)!important}
 /* v227 Teachers and administrators: every page sits in the same panel as the pupil's road map (one white card with the yellow
    top edge), so the layout looks cleaner. Cards inside get a light outline. */
-body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
-body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
-html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
-html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main .card{border-color:rgba(255,255,255,.1)!important}
-@media(max-width:740px){body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page) .main{margin:10px 10px 16px;padding:16px 14px 18px}}
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main .card{border-color:rgba(255,255,255,.1)!important}
+@media(max-width:740px){body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{margin:10px 10px 16px;padding:16px 14px 18px}}
 /* v227 Test as Pupil: the three numbers are one row each (their words were cut off), and the grade picker has room */
 body.view-studio_test .st-two .ws-kpis{grid-template-columns:1fr!important;display:grid;gap:8px;margin:12px 0 14px}
 body.view-studio_test .st-two .ws-kpi{display:flex!important;flex-direction:row!important;align-items:center;gap:12px;text-align:left;padding:10px 14px;min-height:0}
@@ -225,3 +225,44 @@ html.dark .qc-htab tbody th{background:var(--sf,#16241b)!important}
 @media(max-width:600px){.rp-box{display:block}.rp-claude{float:left;width:80px;margin:12px 6px 4px 12px}.rp-body{padding:12px 14px 16px}.rp-body h2{font-size:1.2rem}}
 html.dark .rp-box{background:#fffbea}html.dark .rp-body,html.dark .rp-body .wn-say{color:#1d1d1b}
 .rp-box{padding:0!important}.rp-box>.wn-tape{margin:0!important}
+
+/* v230 Printables keep their own sheet look: the white panel is not used on tickets, passes, report cards, certificates and printouts; on paper there is never a panel */
+@media print{body.workspace .main{background:transparent!important;border-top:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important}body.workspace .main .card{border:0!important;box-shadow:none!important}}
+
+/* v230 Quick review, practice words from the heatmap, weekly summary, compare schools, heatmap page in the Section Data Report. Same cards, tape popup and colours as the rest. */
+.rv-qbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-left:6px solid #f2c230}
+.rv-qbar>div:first-child{display:grid;gap:2px}.rv-qbar b{font-size:1.15rem;color:#173d28}.rv-qbar small{color:#5d7166}
+.rv-qbar .buttonrow{display:flex;flex-wrap:wrap;gap:8px}
+.rv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.rv-chip{border:2px solid #e3eae5;background:#f3faf6;color:#173d28;border-radius:999px;padding:5px 12px;font:600 13px/1.3 var(--font-body);cursor:pointer;text-align:left}
+.rv-chip:hover,.rv-chip:focus-visible{border-color:#2a9461;background:#e6f4ec}
+html.dark .rv-qbar b{color:#e6efe3}html.dark .rv-chip{background:#22332a;border-color:#33473b;color:#e6efe3}
+button.qc-hc{border:0;cursor:pointer;font-family:inherit;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+button.qc-hc:hover,button.qc-hc:focus-visible{transform:scale(1.08);outline:3px solid #173d28;outline-offset:1px}
+.tp-box{max-width:520px}.tp-box .rp-body{display:grid;gap:10px}
+.tp-form{display:grid;gap:10px}.tp-lab{display:grid;gap:4px;font-weight:600;color:#173d28}
+.tp-form textarea{min-height:110px;width:100%;border:2px solid #e3eae5;border-radius:14px;padding:10px 12px;font:500 1.05rem/1.5 var(--font-body);resize:vertical}
+.tp-hint{margin:0;font-size:13px;line-height:1.45;color:#5d7166}
+.tp-form .buttonrow{display:grid;grid-template-columns:1fr;gap:8px;margin:0;width:100%}.tp-form .buttonrow .btn{justify-content:center;width:100%;min-width:0;margin:0}.tp-form .buttonrow .btn.primary{grid-column:1/-1}
+.tp-card{border-left:6px solid #2a9461}.tp-card .tp-from{color:#5d7166;font-size:13px;margin:-4px 0 10px}
+html.dark .tp-lab{color:#e6efe3}html.dark .tp-form textarea{background:#1b2a21;border-color:#33473b;color:#e6efe3}
+.wk-card .ws-hd .muted{font-size:13px}
+.wk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 10px}
+.wk-t{display:grid;justify-items:start;gap:2px;padding:12px 14px;border-radius:16px;background:#f3faf6;border:2px solid #e3eae5}
+.wk-t svg{width:20px;height:20px;color:#1c7a50}.wk-t b{font-size:1.6rem;line-height:1.1;color:#173d28}.wk-t b small{font-size:.9rem;color:#5d7166}.wk-t span{font-size:13px;color:#5d7166}
+.wk-t.warn{background:#fff7e0;border-color:#f6dc8a}.wk-t.warn svg{color:#b7791f}
+.wk-idle{margin:0 0 10px;font-size:14px;color:#26352b}.wk-idle.ok{color:#1c7a50;font-weight:600}
+.wk-acts{display:flex;flex-wrap:wrap;gap:8px}
+html.dark .wk-t{background:#22332a;border-color:#33473b}html.dark .wk-t b,html.dark .wk-idle{color:#e6efe3}html.dark .wk-t.warn{background:#3a3220;border-color:#5a4a20}
+@media (max-width:640px){.wk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rg-cmp .rg-row{grid-template-columns:minmax(120px,210px) 1fr auto}
+.rg-cmp .rg-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rg-cmp .rg-row b small{display:block;font-weight:500;font-size:12px;color:#5d7166}
+@media (max-width:640px){.rg-cmp .rg-row{grid-template-columns:minmax(90px,120px) 1fr auto}}
+.sd-heat th,.sd-heat td{text-align:center}.sd-heat td.sd-name{text-align:left}
+.sd-hc{display:inline-block;min-width:34px;padding:2px 4px;border-radius:6px;font-weight:700;font-size:11px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sd-hc.a{background:#2fa04f}.sd-hc.b{background:#f2c230;color:#5a4300}.sd-hc.c{background:#f28c28}.sd-hc.d{background:#e2457a}.sd-hc.na{background:#e9eee6;color:#7a8a80}
+.tp-card .rs-pwl li b{white-space:nowrap;align-self:center;grid-row:1/-1}
+#pc-backup .pc-btns{display:grid!important;grid-template-columns:1fr;gap:8px}#pc-backup .pc-btns .btn{width:100%;justify-content:center;margin:0}
+.sd-heat{table-layout:auto;width:100%}.sd-heat th{padding:6px 3px!important;height:auto!important;vertical-align:bottom}.sd-heat td{padding:4px 2px!important}.sd-heat .sd-hc{min-width:28px;font-size:10px}
+.sd-heat th small{display:block;font-size:9px;letter-spacing:.04em;color:#5d7166;font-weight:700}
+@media (max-width:640px){.rg-cmp .rg-row b{white-space:normal;font-size:13px;line-height:1.25}}

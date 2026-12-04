@@ -296,6 +296,20 @@ function admin_backup_sql():never{
  header('Content-Type: application/sql; charset=utf-8');header('Content-Disposition: attachment; filename="BULIG-database-'.date('Y-m-d').'.sql"');
  bulig_sql_dump(function(string $t){echo $t;flush();});exit;
 }
+/* v230 Automatic backups (cron/backup.php, once a night): kept in storage/backups/auto, newest 14. */
+const AUTO_BACKUP_KEEP=14;
+function auto_backup_dir():string{return __DIR__.'/../storage/backups/auto';}
+/** Saved automatic backups, newest first: [file, size, time]. */
+function auto_backups():array{$d=auto_backup_dir();if(!is_dir($d))return [];$out=[];foreach(glob($d.'/BULIG-auto-*.sql.gz')?:[] as $f)$out[]=['file'=>basename($f),'size'=>filesize($f),'time'=>filemtime($f)];usort($out,fn($a,$b)=>$b['time']<=>$a['time']);return $out;}
+/** Download the newest automatic backup (administrator). */
+function admin_backup_auto():never{
+ require_role('admin');$b=auto_backups()[0]??null;if(!$b)fail('There is no automatic backup yet. Ask the person who manages the server to schedule cron/backup.php once a night.',404);
+ $f=auto_backup_dir().'/'.$b['file'];if(!preg_match('~^BULIG-auto-[\d-]+\.sql\.gz$~',$b['file'])||!is_file($f))fail('Backup not found.',404);
+ audit('backup','auto download');admin_set('last_backup_at',date('Y-m-d H:i:s'));
+ while(ob_get_level())ob_end_clean();header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$b['file'].'"');header('Content-Length: '.filesize($f));header('Cache-Control: private, no-store');readfile($f);exit;
+}
+/** One line for the Backup card: when the server last saved a backup by itself. */
+function auto_backup_note():string{$b=auto_backups()[0]??null;if(!$b)return 'Automatic backup: not scheduled yet';$h=(time()-$b['time'])/3600;return 'Automatic backup: '.($h<24?'today':(floor($h/24)===1.0?'yesterday':floor($h/24).' days ago')).' · '.count(auto_backups()).' kept';}
 /** The whole database as SQL (tables, then their rows), handed to $write piece by piece. Restore it in phpMyAdmin
     into an EMPTY database. Used by the Backup download and by the copy saved before account IDs are switched. */
 function bulig_sql_dump(callable $write):void{
