@@ -162,6 +162,7 @@
    ['.rl-road','My rank','Your rank goes from Beginner to Mythic. Every 2 levels give a star; fill 5 stars to reach the next rank. The highest level is 100.'],
    [['.rk-ladder'],'All the ranks','Beginner, Learner, Explorer … all the way to Mythic. The one that says YOU ARE HERE is your rank now.'],
    [['.rk-how'],'How to rank up','Finish activities to earn XP. If your teacher moved you to a higher level, you got XP for the levels you skipped.'],
+   [['.rg-kid'],'My reading speed','How many words you read in one minute, each time you read in Level 4 Fluency. Read every day and watch your line go up!'],
    ['.pf-shelf','Your badge shelf','All the badges you can earn in BULIG Quest.'],
    [['.pf-shelf-item.pf-got'],'Badges you earned','Shiny badges are yours! The date shows when you earned it.'],
    [['.pf-shelf-item.pf-locked'],'Badges to earn','Read what to do to unlock each badge.'],
@@ -181,6 +182,7 @@
    [['.op-all'],'Download everything','One tap saves every level you can open. Use Wi-Fi for big downloads.'],
    [['.op-row'],'Each level','Download, update or remove one level. “Needs update” means BULIG Quest has new things.']],
   practice:[
+   [['.tp-card'],'From your teacher','Words your teacher picked just for you. Tap the speaker to hear each word, then tap Say it and say it to Max.'],
    [['.rs-pwl li'],'Your practice words','Words that were hard when you read with Word Coach. The number shows how many times.'],
    [['.rs-pwl .l1-spk'],'Hear it','Tap the speaker. Max says the word slowly.'],
    [['.rs-pwl .rs-mic'],'Say it','Tap Say it, then say the word. It turns green when Max hears it right. This is only practice.']],
@@ -235,11 +237,12 @@
   dashboard:[
    [['.bb'],'Bulletin Board','Announcements from the administrator are pinned here as notes, newest first. Tap Open to see them all.'],
    [['.ah-hero','.hm-head'],'Teacher Home','Your class at a glance: your pupils, who learned this week and lessons finished. Tap your photo to change it.'],
+   [['#week'],'Your week with your class','From Friday to Sunday: who learned this week, lessons finished, pupils who need you and readings to verify. You also get it as a notification.'],
    ['#tf-todo','Needs you today','Pupils who need a check-in, reading checks, help requests and readings to verify. Only what needs you shows big; the rest is a green check.'],
    [['#rs-readers'],'Readers who need help','Pupils whose Word Coach scores stay under 60% in 3 or more readings, with the words they miss. BULIG Quest suggests a reread together, or a small group when several pupils on one level find the same reading hard.'],
    [['#rs-challenge'],'Class reading challenge','The words your pupils read right with Word Coach this week. Set the weekly goal here. Pupils see the same bar on their Home.'],
    [['.th-tabs'],'Home tabs','Today, Readers and more: tap a tab to see only that part, so Home stays short.'],
-   [['#qx-help'],'Pupils who may need you','Below 2 stars on several activities, a post-test under 80%, or much slower than the class (Roxanne’s times). Tap a pupil to see their answers.'],
+   [['#qx-help'],'Pupils who may need you','Below 2 stars on several activities, a post-test under 80%, much slower than the class (Roxanne’s times), or reading speed that went down 3 times in a row. Tap a pupil to see their answers.'],
    [['#rs-offline'],'Work waiting to upload','Pupils who answered offline and still have answers on their phone. Ask them to open BULIG Quest with internet; the answers upload by themselves.'],
    ['.hm-auto','BULIG Quest checks every answer','Pupils see their score and the right answers as soon as they finish. Nothing waits for you. To see one pupil’s answers, change a score or write a note, open the pupil › Answers and scores.'],
    ['#tf-help','Asked for help','When a pupil taps “I need help” in a lesson, at school or at home, it shows here: who, what is hard and where. Tap See pupil, or Mark as helped when you are done.'],
@@ -247,6 +250,7 @@
    ['.class-tabs','Grades and sections','Choose a grade or section to see only those pupils in My class below.'],
    [['.tf-list','.class-tabs'],'My pupils','Each pupil with their level and last learning day. “Check in” means no learning in 7 days. Tap a pupil to open their page.'],
    [['.staff-tabbar'],'Your menu on phones','On a phone, your pages are at the bottom, like the pupils have. The gold button in the middle is the page you use most. Tap More for every other page.'],
+   [['.role-switch'],'Switch role','Have more than one role? Tap here. A small window opens where you choose your role, without signing out.'],
    ['.nv-find','Search','Type what you need, for example “print” or “password”, then tap the page. Press Enter to open the first one.'],
    ['.sidebar .nv-g','The menu in groups','MY CLASS: your pupils, adding pupils, the reading check and sections. TEACHING: Test as Pupil and Class results. PRINT: everything you can print.'],
    ['.sidebar nav a[href="?page=rcheck"]','Reading check','Pupils with no starting level take a short reading check the first time they sign in. BULIG Quest places them, and you can change any level.'],
@@ -340,7 +344,8 @@
    [['.cd-actions'],'Mark as done in class','Tick lessons or activities you did together, then save. Use "Undo" if you made a mistake.'],
    [['.pg-teacher'],'Post-tests','The post-test score of each level. At 80% or more the next level opens. Below that, the pupil answers the missed activities again.'],
    [['#my-notes'],'My notes','Short notes about this pupil, like “needs glasses”. Only you can see them.'],
-   [['.rg-two'],'Reading growth','This pupil’s pre-test and post-test for each level, and words per minute in Level 4 Fluency, first reading to latest.']],
+   [['.rg-two'],'Reading growth','This pupil’s pre-test and post-test for each level, and words per minute in Level 4 Fluency, first reading to latest.']
+   ,[['.rg-wpm'],'Reading speed chart','Words per minute each time the pupil read in Level 4 Fluency. A line that goes up means faster, smoother reading.']],
   privacy:P.privacy,
   chat:[
    [['.mz-list'],'Chats with pupils','Your pupils, newest chat first. A green number shows new messages. School is your messages from the administrator.'],
@@ -371,6 +376,8 @@
   qcheck:[
    ['.hm-head','Class results','BULIG Quest checks every answer. Here you see which questions your class finds hard, so you can read them again together.'],
    ['.qc-filter','Choose what to see','Pick a level, a grade and a lesson.'],
+   [['#heatmap'],'Class heatmap','Every pupil and every lesson in one view. Green is 80% and up, yellow 60–79%, orange 40–59% and red below 40%.'],
+   [['button.qc-hc'],'Send practice words','Tap a red or orange box. Max suggests words from that lesson. Change them if you like, then send. The pupil sees them first in My practice words.'],
    [['.qc-act'],'Each activity','How many pupils got each question right, and the wrong answer chosen most. Re-teach the ones in red.'],
    [['#glance'],'Class at a glance','Class activity for the last 7 days, the class reading tree and pupil milestones.'],
    ['.sidebar nav a[href="?page=manage"]','One pupil’s answers','Open My pupils, then a pupil › Answers and scores to listen, look, change a score or write a note.']],
@@ -396,6 +403,7 @@
    [['#pc-parent'],'Parent progress cards','A card for each family with level, stars, streak, pre-test to post-test and reading speed. Its QR code opens a read-only page. Turn it off for a pupil from their card.'],
    [['#pc-reportcards'],'Report cards','One A4 page for each pupil, with the reading ladder. Choose a whole section or one pupil.'],
    [['#pc-rcheck'],'Reading check results','Each pupil’s starting level and the parts of the check, with the official CRLA or Phil-IRI result.'],
+   [['#pc-sd'],'Section Data Report','All the results of one section in one report. Tick the parts you need, including the Class heatmap and reading speed page.'],
    ['.pc-tip','Save as PDF','In the print window, choose “Save as PDF” to keep a copy instead of printing.']],
   moved:[
    ['.hm-head','Where things are now','The menu has a new order. This page lists every old place and where it is now.'],
@@ -411,8 +419,10 @@
    ['.pagehead','Reading verification','Listen to your pupils’ read-aloud recordings. You decide if each reading is really the pupil’s own.'],
    [['#rv-wait'],'Waiting for you','Readings BULIG Quest could not score: Speech support pupils, readings it could not hear, or no microphone. The oldest is first. Tap Score to listen and give the score.'],
    [['.rv-vtabs'],'Lists','To verify, recordings with missing audio, and the ones you already checked.'],
+   [['a[href*="quick=1"]','.rv-qbar'],'Quick review','One reading at a time: watch the ReadCam video, listen, then decide. The next reading opens by itself. Tap Skip to come back to one later.'],
    [['.rv-recording'],'Listen and follow','The words the pupil had to read are on the left. Play the recording and follow along.'],
-   [['.rv-decide'],'Your decision','Verify the reading, or reject it with a reason. Rejecting takes back that activity’s XP once and asks the pupil to read it again.']],
+   [['.rv-decide'],'Your decision','Verify the reading, or reject it with a reason. Rejecting takes back that activity’s XP once and asks the pupil to read it again.'],
+   [['.rv-chips'],'Quick reasons','Tap a reason to write it for you, for example “Please read every word out loud.” You can still change the words.']],
   leaderboard:[
    [['.class-tabs'],'Choose a class','Pick a grade or section to see its top readers.'],
    [['.lb-filter'],'Filter','Show one level or all levels.'],
@@ -428,15 +438,18 @@
    [['.mon-manage .btn.primary'],'Create an account','Opens the Organization page. Choose the role and the place, then a new person or an existing account.'],
    [['.mon-head~.ws-kpis','.ws-kpis'],'Your area at a glance','Schools, teachers, pupils, who learned this week, lessons finished and readings waiting for teachers.'],
    [['.mon-lv'],'Pupils by reading level','How many pupils are on each level in your area.'],
+   [['.rg-school:not(.rg-cmp)'],'Reading growth by grade','The average pre-test and post-test of each grade in your area.'],
+   [['.rg-cmp'],'Compare schools','Each school’s pre-test to post-test, the biggest growth first, with a total for each district.'],
    [['.mon-cmp'],'Compared','Schools side by side (teachers, for a School Admin): pupils, who learned this week, lessons and readings waiting.'],
-   [['.role-switch'],'Switch role','Have more than one role? Switch here without signing out.'],
+   [['.role-switch'],'Switch role','Have more than one role? Tap here. A small window opens where you choose your role, without signing out.'],
    [null,'You are all set!','Every page has its own short tour. Press the ? button anytime to see it.']],
   view_dash:[
    [['.mon-head'],'View only','You can look and compare. Changes are made by the teachers and administrators.'],
    [['.ws-kpis'],'Your area at a glance','Schools, teachers, pupils, who learned this week, lessons finished and readings waiting.'],
    [['.mon-lv'],'Pupils by reading level','How many pupils are on each level in your area.'],
+   [['.rg-cmp'],'Compare schools','Each school’s pre-test to post-test, the biggest growth first, with a total for each district.'],
    [['.mon-cmp'],'Compared','Schools (or teachers, for a Principal) side by side.'],
-   [['.role-switch'],'Switch role','Have more than one role? Switch here without signing out.']],
+   [['.role-switch'],'Switch role','Have more than one role? Tap here. A small window opens where you choose your role, without signing out.']],
   org:[
    [['.oc-root'],'Your organization','The Division at the top, then each municipality, its districts and their schools.'],
    [['.oc-m>summary'],'A municipality','Its Municipal Admin and Viewer. Tap it to fold or open its districts.'],
@@ -459,8 +472,9 @@
    [['.cr-cols .cr-card:nth-child(2)'],'Management team','The Division leaders who guided the module.'],
    [['.cr-web'],'Web app','The people and tools that built this web app.']],
   dashboard:[
-   [['.bk-remind'],'Backup reminder','Jarvis reminds you to download a backup once a month. Keep it on a USB drive or in Google Drive.'],
-   [['.rg-school'],'Reading growth by grade','The average pre-test and post-test of each grade, from every answered test.'],
+   [['.bk-remind'],'Backup reminder','Jarvis reminds you to download a backup once a month. When the server saves a backup every night, this reminder stays away.'],
+   [['.rg-school:not(.rg-cmp)'],'Reading growth by grade','The average pre-test and post-test of each grade, from every answered test.'],
+   [['.rg-cmp'],'Compare schools','Each school’s pre-test to post-test, the biggest growth first, with a total for each district.'],
    [['.bb'],'Bulletin Board','Announcements from the administrator are pinned here as notes, newest first. Tap Open to see them all.'],
    [['.ah-hero','.pageheading'],'Admin Home','The whole school at a glance: pupils, teachers, sections and activities this week.'],
    [['.ah-b-today','.hm-checkup'],'Needs you today','Only what needs you shows big. Everything that is fine is a green check.'],
@@ -584,7 +598,7 @@
   print:[
    [['.hm-head','.pageheading'],'Print & download','Teacher Passes, the school report, backups, the activity log and teacher lists, in one place.'],
    [['.pc-card'],'Choose and print','Each card opens a preview first, or downloads the file.'],
-   [['#pc-backup'],'Backup','Download a copy of the database. Keep it somewhere safe.']],
+   [['#pc-backup'],'Backup','Download a copy of the database. Keep it somewhere safe. When the server saves a backup every night, tap Last night’s backup to download the newest one.']],
   moved:[
    ['.hm-head','Where things are now','The menu has a new order. This page lists every old place and where it is now.'],
    [['.wm-tbl'],'Old place, new place','Find the old name on the left. The right side tells you where it is now.']],

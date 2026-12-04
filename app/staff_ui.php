@@ -105,7 +105,6 @@ function staff_moved_note(array $u):string{
 /* ---------------- teacher: Home ---------------- */
 function teacher_home(array $u):void{
  $tid=(int)$u['id'];echo tf_defs().teacher_welcome($u);teacher_announcements();echo staff_moved_note($u);
- if(function_exists('week_summary_note')){week_summary_note($tid);echo week_summary_card($tid);}   // v230 weekly summary (Friday to Sunday)
  [$grade,$sid]=teacher_class_selection($u);
  $pupils=rows('SELECT u.*,p.grade_level,p.section,l.title level_title,a.level_id FROM users u JOIN pupils p ON p.user_id=u.id JOIN teacher_pupils t ON t.pupil_id=u.id LEFT JOIN pupil_level_assignments a ON a.pupil_id=u.id LEFT JOIN bulig_levels l ON l.id=a.level_id WHERE t.teacher_id=? AND p.grade_level=? AND (?=0 OR u.id IN(SELECT pupil_id FROM pupil_sections WHERE section_id=?)) ORDER BY u.name',[$tid,$grade,$sid,$sid]);
  $pending=(int)val("SELECT COUNT(*) FROM activity_completion c JOIN teacher_pupils t ON t.pupil_id=c.pupil_id JOIN pupils p ON p.user_id=c.pupil_id WHERE t.teacher_id=? AND p.grade_level=? AND (?=0 OR c.pupil_id IN(SELECT pupil_id FROM pupil_sections WHERE section_id=?)) AND c.status IN ('completed','approved')",[$tid,$grade,$sid,$sid]);
@@ -138,6 +137,7 @@ function teacher_home(array $u):void{
   .'<div class="ah-hero-b"><a class="btn secondary" href="?page=print">'.icon('print').'Print centre</a><a class="btn secondary" href="?page=studio_test">'.icon('play').'Test as Pupil</a><a class="btn primary" href="?page=accounts">'.icon('useredit').'Add pupils</a></div></div>'
   .'<div class="ah-kpis">'.implode('',array_map(fn($x)=>'<div><span>'.icon($x[0]).'</span><b>'.e((string)$x[1]).'</b><small>'.e($x[2]).'</small>'.($x[3]!==''?'<em>'.e($x[3]).'</em>':'').'</div>',$k)).'</div></section>';
  $tasks=[['useredit','Add pupils','?page=accounts'],['print','Print sign-in tickets','?page=cards'],['print','Print report cards','?page=print#pc-reportcards'],['star','Print certificates','?page=print#pc-certs']];
+ if(function_exists('week_summary_note')){week_summary_note($tid);echo week_summary_card($tid);}   // v230 weekly summary (Friday to Sunday), under the welcome
  echo '<div class="ah-bento th-bento"><section class="card ah-b-today" id="tf-todo"><div class="ws-hd"><h2>Needs you today</h2></div>'
   .($hot?'<div class="ah-list">'.implode('',array_map(fn($t)=>'<a class="ah-li hot'.($t[1]==='mic'?' rv-home':'').'" href="'.$t[5].'"><span class="ah-ic">'.($t[1]==='hand'?HELP_HAND:icon($t[1])).'</span><span class="ah-tx"><b>'.e($t[3]).'</b><small>'.e($t[4]).'</small></span><strong>'.number_format($t[2]).'</strong>'.icon('chev').'</a>',$hot)).'</div>':'')
   .'<div class="hm-clear">'.($hot?'':'<b>'.icon('check').'All clear today</b>').implode('',array_map(fn($t)=>'<a href="'.$t[5].'"'.($t[1]==='mic'?' class="rv-home"':'').'>'.icon('check').e($t[6]).'</a>',$calm)).'</div></section>'
