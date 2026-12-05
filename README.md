@@ -1,71 +1,78 @@
-> **Start here:** `docs/DEVELOPER-GUIDE.md` explains the project, the automatic tests (`tests/run_tests.py`) and how to build and test an update for the live site (`tools/make_update.py`). The notes below are from the first version.
+# BULIG Quest
 
-# BULIG Level 1 · Version 2
+**Bukidnon's Unified Literacy and Intervention Gateway** · *Read, Play, Grow*
 
-This updates the PHP/MySQL BULIG project built in this conversation. It keeps the official logo and original module, removes teacher-approval barriers, separates content pages from answer activities, fixes image mappings, and adds teacher-owned sections.
+BULIG Quest is a gamified reading web app for Grade 1 to Grade 6 pupils of DepEd Division of Bukidnon. Pupils answer the BULIG reading modules level by level, read aloud with a microphone, and earn stars, XP and badges. Teachers follow every pupil's progress, and administrators manage the schools, the teachers and the learning content.
 
-**Already running BULIG? Read `UPGRADE.md` first. Do not import a fresh schema over your existing database.**
+Developer: **Carl Benedict H. Miculob** ([@carlbnj7](https://github.com/carlbnj7))
 
-## Existing installation
+## Who uses it
 
-1. Back up your project and database.
-2. Copy the updated `app/` and `public/` files into your current BULIG folder. Merge folders; keep your existing `public/assets/uploads/`.
-3. Copy `database/migrations/`, `tools/upgrade_v2.php`, and `UPGRADE-V2.bat`.
-4. Keep your existing **`config/database.php`**. Do not replace your hosting credentials with the local example.
-5. Double-click `UPGRADE-V2.bat`, or run `php tools/upgrade_v2.php` from the project directory. This migrates the selected configured database without deleting accounts, responses, or XP.
-6. Refresh the browser with Ctrl+F5 and sign in again.
+| User | What they do |
+|---|---|
+| **Pupil** | Opens lessons on the road map, answers activities, reads aloud with Word Coach, practises hard words, reads Story Time, and earns stars, XP, ranks and badges. Can message only their own teacher. |
+| **Teacher** | Adds pupils and sections, prints sign-in tickets, verifies readings and ReadCam videos, sees the class heatmap and reading growth, sends practice words, and prints report cards, certificates and the Section Data Report. |
+| **Administrator** | Manages schools, teachers, levels, modules and activities. Sees school reports, reading growth by grade, compares schools, reads the activity log and downloads backups. |
 
-For Hostinger without a PHP terminal, use the three SQL files in `database/migrations/` in order. Select your actual database in phpMyAdmin first. Details are in `UPGRADE.md`.
+## Main features
 
-## New XAMPP installation
+- **Reading levels and modules:** Level 1 to Level 7, with pre-tests, lessons and post-tests. The next level opens at 80% or more.
+- **Word Coach:** the pupil reads aloud, and each word turns green when it is read right. The recording stays for the teacher to verify.
+- **ReadCam:** a short video at the Pre-Test and Post-Test, so the teacher can confirm who did the reading. Only the pupil's own teacher can watch it, and it is deleted after 30 days.
+- **Reading Check:** places new pupils on a starting level.
+- **Class heatmap, reading speed and reading growth:** every pupil and lesson at a glance, words per minute, and pre-test to post-test growth.
+- **Weekly teacher summary** and a **Needs you today** list on Teacher Home.
+- **Print Centre:** sign-in tickets, report cards, certificates, parent progress cards and the Section Data Report.
+- **Offline lessons:** a saved level can be answered without internet. The answers upload when the internet is back.
+- **Messages:** safe chat with a word filter. Pupils message only their teacher.
+- **Guided tours:** every page has a short tour with the BULIG friends.
+- **Automatic backups:** the server can save the database every night.
 
-1. Put the `bulig` folder in `C:\xampp\htdocs\bulig`.
-2. Start Apache and MySQL in XAMPP.
-3. Open `http://localhost/phpmyadmin`. Create an empty database named `DEPED_BULIG`, using `utf8mb4_unicode_ci`.
-4. Select that database and import **`database/fresh_install_v2.sql`**. This single file installs schema, all 12 lessons, and the v2 changes. Do not additionally import the older `schema.sql` or `content.sql`.
-5. Check `config/database.php`. Local defaults are host `127.0.0.1`, port `3306`, database `DEPED_BULIG`, user `root`, blank password.
-6. Double-click `CREATE-ADMIN.bat` and choose an admin ID, name, and password of 8–72 characters. No shared default accounts are included.
-7. Open `http://localhost/bulig/public/?page=login&role=admin`.
-8. As admin, create a teacher. Sign in as that teacher, open **My sections**, and add a section with its grade.
-9. Open **My pupils**, create a pupil, and choose that section. Save the generated pupil ID and password you set.
-10. Sign in as pupil at `http://localhost/bulig/public/`.
+## Built with
 
-Requires PHP 8.1+ with PDO MySQL and fileinfo, and MySQL 8+ or MariaDB 10.6+. Node.js and Python are not needed to run the app. For production, serve `public/` through PHP hosting with HTTPS.
+PHP 8 (no framework) · MySQL or MariaDB · HTML, CSS and JavaScript · Web Speech API · MediaRecorder (camera and microphone) · Service Worker (offline and installable app) · Hostinger web hosting with HTTPS
 
-## Learning flow
+## Install on a computer (XAMPP or Laragon)
 
-- **Information / example / source page:** read or listen → Next. No typing or microphone required.
-- **Practical / group activity:** do the activity → Done. This records participation, not automated verification of the physical action.
-- **Answer:** Speak Answer or Type Answer → Submit/Check Answer → immediate feedback → Next.
-- **Drawing:** draw on the canvas or describe a paper drawing → Submit Answer → Next.
-- **Lesson end:** Finish Lesson → Done → completion screen → learning path. The next lesson opens after Done; the backend checks every required activity.
+1. Put the project folder in `htdocs` (XAMPP) or `www` (Laragon), and start Apache and MySQL.
+2. In phpMyAdmin, make an empty database named `DEPED_BULIG` with `utf8mb4_unicode_ci`.
+3. Import **`live-update/BULIG-v218-FRESH-INSTALL.sql`**, then import the update files in `database/migrations/` that come after it, in order.
+4. Check `config/database.php`. On a computer it uses host `127.0.0.1`, database `DEPED_BULIG`, user `root` and a blank password. On the live server, the real settings stay only on the server and are never put in update files.
+5. Run `CREATE-ADMIN.bat` (or `php tools/create_admin.php`) to make the first administrator.
+6. Open `http://localhost/<folder>/public/` and sign in.
 
-Open-ended responses are recorded as completed with supportive feedback. They are not falsely labeled correct or assigned an invented score. Five describing-word pre-test questions have explicit answers in the module and are checked automatically. Admins can configure additional exact-answer content only when an official answer key exists.
+Needs PHP 8.1 or newer with PDO MySQL and fileinfo, and MySQL 8 or MariaDB 10.6 or newer. The microphone and camera work only on `localhost` or HTTPS.
 
-Teachers can read work, add optional feedback, and record observational rubric scores. These actions never gate pupil progression. Old submitted and returned-for-review work becomes legacy completion during migration; its response and review history are retained.
+## Update the live site
 
-XP is granted once for each meaningful completed activity. Pure informational screens earn zero XP and do not create learning streak days. Existing earned XP is retained. Logging in does not count as learning.
+Updates are uploaded as ZIP files with only the changed files. `config/config.php` and `config/database.php` are never inside them. If an update needs a database change, the SQL file is named with it. See `UPGRADE.md` and `docs/DEVELOPER-GUIDE.md`.
 
-## Sections
+**Scheduled tasks on the server (cron):**
 
-Teachers create and rename their own database-backed sections. Grade is part of each section. Selecting a section when creating or editing a pupil sets that pupil’s grade and section consistently.
+| Task | When | Command |
+|---|---|---|
+| Phone reminders | every 15 minutes | `php /home/YOUR-USER/public_html/cron/notify.php` |
+| Database backup | once a night | `php /home/YOUR-USER/public_html/cron/backup.php` |
 
-The dashboard’s **Select section** dropdown filters the database query itself. Teachers cannot read or edit another teacher’s sections or pupils. A section’s grade cannot change while pupils are assigned; move the pupils first. Existing free-text section assignments are imported per teacher and grade.
+## Automatic tests
 
-## Content and visuals
+```
+python3 tests/run_tests.py
+```
 
-The original 95-page PDF, 210 extracted images, lesson IDs, and 24 assessments are retained. Per-lesson assets are organized under `public/assets/images/level1/lesson01/` through `lesson12/`. Old asset paths remain available for existing content and historical references.
+The tests build a separate test database, run every page for each user, and remove the test database at the end. Set `BULIG_TEST_DB_USER` and `BULIG_TEST_DB_PASS` for a local test account. After changing CSS or JavaScript, run `python3 tools/update_checker.py`.
 
-See `docs/CONTENT-AUDIT.md` and `docs/V2-CHANGES.md`. The PDF has a known Lesson 11/12 post-test heading reversal; the existing mapping by competency is retained and flagged. Certain prompts require a teacher-supplied example picture or real classroom prop that the PDF does not include as an exact image. Those are identified explicitly rather than displaying unrelated artwork.
+## Privacy and safety
 
-Source-page reference checklists preserve classroom procedures, evaluations, and supplementary material. Pair work, movement, and real-world props still happen with teachers or peers; a browser cannot verify those actions.
+- Passwords are hashed, and each user also has a 4-number Secret Code.
+- Real pupil records never go into the repository, screenshots or update files. Sample names only.
+- Voice recordings are deleted after 60 days and ReadCam videos after 30 days.
+- Every page checks the user's role, and teachers see only their own pupils.
 
-## Voice
+## Documentation
 
-Listen and Speak Answer remain separate, pupil-initiated controls. Narration uses installed browser voices, prefers commonly named female English voices, and permits voice selection. Availability and voice quality vary by device.
+- `docs/BULIG-User-Manual.pdf`: how pupils, teachers and administrators use BULIG Quest.
+- `docs/BULIG-Technical-Manual.pdf`: the technical manual.
+- `docs/DEVELOPER-GUIDE.md`: project structure, tests and making updates.
 
-Speech recognition may use the browser’s online service and generally requires localhost or HTTPS. A typed fallback is always available for answer pages. Check the detected text before submitting. Matching recognized words is not a pronunciation assessment. The app stores transcripts, not microphone audio recordings.
-
-## Validation
-
-See `docs/VALIDATION.md` for the current results and remaining device-dependent checks. The v2 regression suite is `tests/integration_v2.py`; it is for disposable test databases only.
+© 2026 BULIG Quest · DepEd Division of Bukidnon
