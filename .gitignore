@@ -21,3 +21,9 @@ tests/ui-preview/
 public/assets/uploads/*
 # Over GitHub's 100 MB limit: keep this ZIP outside the repository
 live-update/BULIG-Defense-Full.zip
+
+# Update ZIPs and side projects stay out of the repository
+live-update/*.zip
+live-update/**/*.zip
+live-update/game-als/
+live-update/bulig-dms/
