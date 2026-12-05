@@ -1,0 +1,268 @@
+/* v225 Small polish on the design we already have. Loaded after theme.css and dark.css.
+   1. The floating sidebar is solid green again (no see-through blur: clearer and faster on phones).
+   2. Lessons: a clearer sky behind the activity, question cards with a dark green edge and a star tag.
+   3. Sign-in: the greeting chip is yellow with a dark green edge.
+   Buttons, tiles and tabs keep their old style. */
+:root{--nl-ink:#0c4d20;--nl-sh:0 5px 0 #0c4d20;--nl-sh2:0 3px 0 #0c4d20}
+
+/* 1. Sidebar: solid green, same floating shape */
+body.workspace:not(.demo-page) .sidebar,html:not(.lg-lite) body.workspace:not(.demo-page) .sidebar{background:linear-gradient(170deg,#0d5a2e,#0a4524 70%,#083a1f)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* 2. Lessons. The sky sits on its own fixed layer, so scrolling does not repaint it (no lag). */
+body.activity-page:not(.demo-page){background:transparent!important}
+body.activity-page:not(.demo-page)::before{content:"";position:fixed;inset:0;top:0!important;bottom:0!important;height:auto!important;width:auto!important;z-index:-1;background:#d9f2fb url(images/sky/lesson-world.svg) center bottom/cover no-repeat;pointer-events:none;transform:translateZ(0)}
+body.activity-page:not(.demo-page) .l1-app,body.activity-page:not(.demo-page) .l1-main,body.activity-page:not(.demo-page) .activity-main{background:transparent!important}
+html.dark body.activity-page:not(.demo-page){background:transparent!important}
+html.dark body.activity-page:not(.demo-page)::before{background:linear-gradient(#101c46,#2c3c86 55%,#1d3f28)}
+/* Question cards */
+body.activity-page .l1-q,body.activity-page .l2-dir,body.activity-page .l4-dir,body.activity-page .l1-mission,body.activity-page .l1-listen{background:linear-gradient(170deg,#fffaf0,#fff0b8 65%,#ffe48a)!important;border:2.5px solid var(--nl-ink)!important;box-shadow:var(--nl-sh)!important;border-radius:24px!important;color:#16351b}
+body.activity-page .l1-tag,body.activity-page .l1-mtag{background:#fff!important;color:#0c4d20!important;border:2px solid var(--nl-ink)!important;box-shadow:var(--nl-sh2);border-radius:14px!important}
+body.activity-page .l1-tag::before{content:"\2605";color:#f6c945;margin-right:6px;-webkit-text-stroke:.6px #c99a1c}
+/* Answer and content cards */
+body.activity-page .l1-card,body.activity-page .l2-card,body.activity-page .l4-card,body.activity-page .l1-rec,body.activity-page .photo-panel,body.activity-page .fluency-passage,body.activity-page .match-board,body.activity-page .l1-howto,body.activity-page .rl-block{background:linear-gradient(#fff,#fbfbf4)!important;border:2.5px solid var(--nl-ink)!important;box-shadow:var(--nl-sh)!important;border-radius:22px!important}
+/* Dark mode: keep the cards readable */
+html.dark body.activity-page .l1-card,html.dark body.activity-page .l2-card,html.dark body.activity-page .l4-card,html.dark body.activity-page .l1-rec,html.dark body.activity-page .photo-panel,html.dark body.activity-page .fluency-passage,html.dark body.activity-page .match-board{background:var(--sf)!important;color:var(--tx)!important}
+html.dark body.activity-page .l1-q,html.dark body.activity-page .l2-dir,html.dark body.activity-page .l4-dir{background:linear-gradient(170deg,#2a2616,#3a3216)!important;color:var(--tx)}
+
+/* 3. Sign-in greeting chip */
+.login-layout .lgn-greet{border:2px solid #0c4d20!important;box-shadow:0 3px 0 #0c4d20;background:linear-gradient(#ffe48a,#f6c945)!important;color:#0c4d20!important}
+
+/* 4. Layout fixes */
+/* Modules and activities: long level names (Level 5) no longer spill out of their tile on phones */
+.ce-levels{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:auto}
+.ce-level{height:auto!important;overflow:visible!important;min-width:0}
+.ce-level span{overflow-wrap:anywhere}
+/* Week plan: day names stay on one line ("Wednesday" was split) */
+body.view-week_plan .rg-t td:first-child b{white-space:nowrap;overflow-wrap:normal}
+@media(max-width:520px){body.view-week_plan .rg-t td:first-child b{font-size:.86rem}}
+/* Settings: a card alone in a two-column row uses the whole width (Sign-In Rules) */
+.ws-g2>.card:only-child{grid-column:1/-1}
+/* The friend standing in the corner: a little smaller on PC, and the page ends above it so it never hides the last card */
+@media(min-width:741px){
+ .fs-float img{height:140px}
+ .fs-float .fs-bub{bottom:120px;max-width:220px}
+ body.workspace.role-pupil:not(.activity-page) .main{padding-bottom:150px}
+}
+/* Week plan: the arrows stay beside the dates, and the lesson boxes fit the card on phones */
+.wp-week{flex-wrap:nowrap!important}
+.wp-week b{flex:1;min-width:0;text-align:center;font-size:15px;line-height:1.3}
+.wp-week .btn{flex:none}
+body.view-week_plan .rg-t{width:100%;min-width:0!important;table-layout:auto}
+body.view-week_plan .rg-t select{width:100%;min-width:0;max-width:100%}
+@media(max-width:520px){body.view-week_plan .rg-t td,body.view-week_plan .rg-t th{padding-left:6px;padding-right:6px}}
+/* Characters stand free: no box behind George's buddy steps or Max's "practise first" */
+body.activity-page .pk-solo,body.activity-page .wc-gate{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:0;padding-right:0}
+/* Pupil Overview: Today's goal fills its card neatly when the column beside it is tall (no big empty space) */
+@media(min-width:741px){
+ .pd-row:not(.one) .goal-card{display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:22px 20px;position:relative;background:radial-gradient(circle at 50% 0%,rgba(246,201,69,.16),transparent 60%),var(--white,#fff)}
+ .pd-row:not(.one) .goal-card .goal-ring{width:120px;height:120px}
+ .pd-row:not(.one) .goal-card .goal-ring::before{inset:13px}
+ .pd-row:not(.one) .goal-card .goal-ring b{font-size:1.7rem}
+ .pd-row:not(.one) .goal-card .goal-text{flex:none;display:flex;flex-direction:column;align-items:center}
+ .pd-row:not(.one) .goal-card .goal-text h2{font-size:1.2rem}
+ .pd-row:not(.one) .goal-card .goal-ch{position:absolute;right:14px;bottom:12px;width:70px;height:auto}
+}
+/* Tablets and small laptops (741–1100px): number tiles in 2 columns so their words do not stack,
+   and cards that sit alone in a row use the whole width (no half-empty rows) */
+@media(min-width:741px) and (max-width:1100px){
+ .ah-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .ah-bento>.card:only-child,.ah-bento>section.card:last-child:nth-child(odd){grid-column:1/-1}
+ .th-bento{grid-template-columns:minmax(0,1fr)!important}
+ .th-bento .ah-short{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .ws-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .pupil-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .qx-row,.pd-row{grid-template-columns:minmax(0,1fr)!important}
+ .pd-row:not(.one) .goal-card{min-height:0}
+}
+/* The lesson header is always BULIG green (dark green in dark mode), whatever else loads */
+body.activity-page .activity-header{background:var(--hero,linear-gradient(120deg,#023f10 0%,#034f15 40%,#0a6a20 100%))!important}
+html.dark body.activity-page .activity-header{background:linear-gradient(90deg,#0b2a18,#0e3a22)!important}
+
+/* Chat warnings: Claude the Protector pops up (warning 1 and 2), then the 5-minute pause on the 3rd */
+.wf-pop{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:rgba(12,40,20,.55)}
+.wf-pop-box{position:relative;width:min(440px,100%);display:flex;gap:14px;align-items:flex-end;padding:20px 20px 18px;border-radius:26px;background:linear-gradient(170deg,#fffaf0,#fff0b8);border:3px solid #c2410c;box-shadow:0 6px 0 #c2410c,0 24px 50px rgba(0,0,0,.3);animation:wf-in .35s cubic-bezier(.2,1.5,.4,1)}
+.wf-pop-lock .wf-pop-box{border-color:#b91c1c;box-shadow:0 6px 0 #b91c1c,0 24px 50px rgba(0,0,0,.3);background:linear-gradient(170deg,#fff5f5,#ffe1e1)}
+.wf-pop-box img{width:110px;height:auto;flex:none;margin-bottom:-6px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.2))}
+.wf-pop-tx{min-width:0;display:flex;flex-direction:column;gap:6px}
+.wf-pop-k{display:inline-block;width:max-content;font-size:.72rem;letter-spacing:.12em;font-weight:800;color:#fff;background:#c2410c;border-radius:10px;padding:3px 10px}
+.wf-pop-lock .wf-pop-k{background:#b91c1c}
+.wf-pop-tx h3{margin:0;font-size:1.2rem;color:#7c2d12}
+.wf-pop-tx p{margin:0;font-size:.95rem;line-height:1.4;color:#3b2a1a;font-weight:600}
+.wf-dots{display:flex;gap:6px}.wf-dots i{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #c2410c}.wf-dots i.on{background:#c2410c}
+.wf-pop-time{font-weight:700;color:#7f1d1d}.wf-pop-time b{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.wf-pop-tx .btn{margin-top:4px;align-self:flex-start}
+@keyframes wf-in{from{transform:scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.wf-pop-box{animation:none}}
+@media(max-width:420px){.wf-pop-box{flex-direction:column;align-items:center;text-align:center}.wf-pop-box img{width:96px;margin:0}.wf-pop-tx{align-items:center}.wf-pop-tx .btn{align-self:center}}
+form.mc-send.wf-locked textarea{background:#f3f4f6!important;cursor:not-allowed}
+
+/* Reading Board on PC: Toby stands beside the page, not on top of the ladder */
+@media(min-width:741px){body.view-board .fs-float{display:none}}
+.cpv-why{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#fff8de;border:2px dashed #e0a800;color:#5c4400;font-weight:600;font-size:.9rem;line-height:1.4}
+/* v227 My reading board: the same panel as My road map (title, buttons and progress bar in one card, the ladder inside it) */
+.lb-panel .jy-head h1{margin:2px 0 4px;font-size:clamp(1.45rem,2.4vw,1.9rem)}
+.lb-panel .lb-now{margin:0 0 6px;color:var(--muted,#5f6f63);font-size:.92rem}
+.lb-panel .lb-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;font-size:.9rem;border-radius:999px;background:linear-gradient(#fff8dc,#ffeeb0);border:2px solid #f2cf5b;color:#0c4d20;font-weight:700;white-space:nowrap}
+.lb-panel .lb-chip svg{width:18px;height:18px;color:#e0a800}
+.lb-panel .lb-card{margin-top:4px;border:0;border-radius:22px;box-shadow:none}
+html.dark .lb-panel .lb-chip{background:#2a2616;border-color:#6b5a1c;color:#ffe48a}
+/* v227 Wide screens: the lesson world picture is tall, so a wide screen shows the sky and hills part of it (not only the grass) */
+@media (min-aspect-ratio:5/4){body.activity-page:not(.demo-page)::before{background-position:center 58%}}
+/* v227 Checkpoint camera in a small video-call window at the bottom left (opens by itself; the pupil can make it smaller) */
+.cpv-pip{position:fixed;left:16px;bottom:16px;z-index:60;width:212px;padding:8px;border-radius:22px;background:#fff;border:2.5px solid #0c4d20;box-shadow:0 5px 0 #0c4d20,0 14px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:6px;font-family:inherit}
+.cpv-pv{position:relative;aspect-ratio:4/3;border-radius:15px;overflow:hidden;background:#1d2b1f}
+.cpv-pv video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.cpv-wait{position:absolute;inset:0;display:grid;place-items:center;color:#cfe9d4}
+.cpv-wait svg{width:34px;height:34px}
+.cpv-pip.cpv-live .cpv-wait{display:none}
+.cpv-pip.cpv-saved .cpv-wait{background:#1d7a3c;color:#fff}
+.cpv-pip .cpv-rec{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.62);color:#fff;font:700 12px/1 inherit;border-radius:99px;padding:5px 9px;display:flex;gap:6px;align-items:center}
+.cpv-pip .cpv-rec i{width:9px;height:9px;border-radius:50%;background:#ff4b3e;box-shadow:0 0 0 3px rgba(255,75,62,.35);animation:cpv-blink 1.2s infinite}
+@keyframes cpv-blink{50%{opacity:.35}}
+.cpv-size{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0c4d20;display:grid;place-items:center;cursor:pointer;padding:0}
+.cpv-msg{margin:0;font-size:12px;line-height:1.3;font-weight:600;color:#30463a;text-align:center}
+.cpv-pip .cpv-priv{position:static;transform:none;align-self:center;background:#eef7ea;color:#0b5a23;font-size:10.5px;padding:3px 9px;border-radius:99px;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.cpv-on{min-height:38px;border:0;border-radius:99px;background:#1d6b2f;color:#fff;font:inherit;font-weight:700;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;cursor:pointer}
+.cpv-pip.cpv-offl{border-color:#c2410c;box-shadow:0 5px 0 #c2410c,0 14px 30px rgba(0,0,0,.22)}
+.cpv-pip.cpv-offl .cpv-msg{color:#7c2d12}
+/* smaller: only the picture, as a round bubble that keeps recording */
+.cpv-pip.cpv-mini{width:96px;padding:4px;border-radius:50%}
+.cpv-pip.cpv-mini .cpv-pv{aspect-ratio:1;border-radius:50%}
+.cpv-pip.cpv-mini .cpv-msg,.cpv-pip.cpv-mini .cpv-priv,.cpv-pip.cpv-mini .cpv-on{display:none}
+.cpv-pip.cpv-mini .cpv-rec{top:auto;bottom:6px;left:50%;transform:translateX(-50%);padding:4px 7px;font-size:10px}
+.cpv-pip.cpv-mini .cpv-size{top:2px;right:2px;width:26px;height:26px}
+@media(max-width:740px){.cpv-pip{width:150px;left:10px;padding:6px;border-radius:18px}.cpv-msg{font-size:11px}.cpv-pip .cpv-priv{display:none}}
+@media(prefers-reduced-motion:reduce){.cpv-pip .cpv-rec i{animation:none}}
+html.dark .cpv-pip{background:#13261a;border-color:#6fdc86}html.dark .cpv-msg{color:#d7efdc}
+.cpv-player.cpv-none{padding:12px 14px;border-radius:14px;background:#fff4ed;border:2px dashed #e8a37f}
+.cpv-player.cpv-none h3{color:#9a3412}
+/* v227 Pupil pages use the same panel as My road map: the whole page sits in one white card with the yellow top edge.
+   (Overview, My lessons and My reading board already have their own panels.) Cards inside get a light outline. */
+body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
+body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
+html.dark body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main .card{border-color:rgba(255,255,255,.1)!important}
+@media(max-width:740px){body.role-pupil:is(.view-story,.view-calendar,.view-achievements,.view-practice,.view-notifications,.view-bug_report,.view-messages,.view-profile,.view-settings,.view-offline,.view-credits) .main{margin:10px 10px 16px;padding:16px 14px 18px}}
+body.role-pupil.view-calendar .main .pf-cal-panel{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.role-pupil.view-calendar .main .pf-cal-panel{border-color:rgba(255,255,255,.1)!important}
+/* v227 Teachers and administrators: every page sits in the same panel as the pupil's road map (one white card with the yellow
+   top edge), so the layout looks cleaner. Cards inside get a light outline. */
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{width:auto;margin:24px 24px 18px 0;padding:22px 24px 24px;background:#fff;border-top:5px solid #ffc629;border-radius:20px;box-shadow:0 2px 4px rgba(3,79,21,.06),0 10px 24px -8px rgba(3,79,21,.16)}
+body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main .card{border:1.5px solid #e6eee0!important;box-shadow:0 1px 3px rgba(3,79,21,.06)!important}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{background:var(--sf,#16241b);border-top-color:#c99a1c}
+html.dark body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main .card{border-color:rgba(255,255,255,.1)!important}
+@media(max-width:740px){body.workspace:not(.role-pupil):not(.activity-page):not(.demo-page):not(.view-cards):not(.view-teacher_cards):not(.view-admin_pass):not(.view-admin_passes):not(.view-parent_cards):not(.view-report_card):not(.view-certificate):not(.view-certificates):not(.view-section_report):not(.view-growth_print):not(.view-rcheck_print):not(.hf-lc-sheet):not(.hf-tk-sheet):not(.hf-sd-wrap) .main{margin:10px 10px 16px;padding:16px 14px 18px}}
+/* v227 Test as Pupil: the three numbers are one row each (their words were cut off), and the grade picker has room */
+body.view-studio_test .st-two .ws-kpis{grid-template-columns:1fr!important;display:grid;gap:8px;margin:12px 0 14px}
+body.view-studio_test .st-two .ws-kpi{display:flex!important;flex-direction:row!important;align-items:center;gap:12px;text-align:left;padding:10px 14px;min-height:0}
+body.view-studio_test .st-two .ws-kpi b{font-size:1.4rem;min-width:2ch}
+body.view-studio_test .st-two .ws-kpi span{white-space:normal;overflow:visible;text-overflow:clip}
+body.view-studio_test .st-testcard .st-can{margin:10px 0 14px}
+body.view-studio_test .st-testcard .st-inline{gap:12px;align-items:flex-end;margin-top:4px}
+body.view-studio_test .st-testcard .st-inline label{flex:1 1 180px;max-width:260px}
+body.view-studio_test .st-testcard .st-inline select{width:100%}
+body.view-studio_test .st-testcard .st-inline .btn{align-self:flex-end;min-height:46px}
+/* v227 Sofie the Stylist beside the checkpoint camera when it starts */
+.cpv-sofie{position:absolute;left:calc(100% + 10px);bottom:0;display:flex;align-items:flex-end;gap:6px;width:240px;pointer-events:none;animation:cpv-sofie-in .4s cubic-bezier(.2,1.4,.4,1)}
+.cpv-sofie[hidden]{display:none}
+.cpv-sofie img{width:62px;height:auto;flex:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.cpv-sofie p{margin:0 0 30px;background:#fff;border:2px solid #0ea5c6;border-radius:14px 14px 14px 4px;padding:8px 10px;font-size:12.5px;line-height:1.35;font-weight:600;color:#1f3a44;box-shadow:0 3px 0 #0ea5c6}
+.cpv-sofie p b{display:block;font-size:11px;color:#0e7f99;letter-spacing:.02em}
+@keyframes cpv-sofie-in{from{opacity:0;transform:translateX(-12px)}}
+@media(prefers-reduced-motion:reduce){.cpv-sofie{animation:none}}
+@media(max-width:740px){.cpv-sofie{width:200px}.cpv-sofie img{width:50px}.cpv-sofie p{font-size:11.5px}}
+html.dark .cpv-sofie p{background:#13261a;color:#d7efdc}
+/* v228 Class heatmap (Class results): pupils x lessons, coloured by score */
+.qc-heat .qc-hscroll{overflow-x:auto;margin:6px 0 4px;-webkit-overflow-scrolling:touch}
+.qc-htab{border-collapse:separate;border-spacing:4px;font-size:13px}
+.qc-htab th{font-weight:700;color:#47604f;padding:2px 4px;white-space:nowrap}
+.qc-htab thead th a{color:inherit;text-decoration:none;display:inline-block;min-width:38px;text-align:center;border-radius:8px;padding:2px 0}
+.qc-htab thead th.cur a{background:#fff3c4;color:#0a4b23;box-shadow:inset 0 0 0 2px #f6c945}
+.qc-htab tbody th{text-align:left;position:sticky;left:0;background:#fff;z-index:1;padding-right:10px}
+.qc-htab tbody th a{color:#0a4b23;text-decoration:none}.qc-htab tbody th a:hover{text-decoration:underline}
+.qc-hc{display:grid;place-items:center;width:44px;height:30px;border-radius:8px;font-weight:700;font-size:12px;text-decoration:none;color:#fff;transition:transform .12s}
+.qc-hc:hover{transform:scale(1.08)}
+.qc-hc.a{background:#2fa04f}.qc-hc.b{background:#f2c230;color:#5a4300}.qc-hc.c{background:#f28c28}.qc-hc.d{background:#e2457a}.qc-hc.na{background:#e9eee6}
+.qc-hleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#47604f;margin-top:8px;align-items:center}
+.qc-hleg i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.qc-hleg i.a{background:#2fa04f}.qc-hleg i.b{background:#f2c230}.qc-hleg i.c{background:#f28c28}.qc-hleg i.d{background:#e2457a}.qc-hleg i.na{background:#e9eee6}
+html.dark .qc-htab tbody th{background:var(--sf,#16241b)}html.dark .qc-hc.na{background:#2a3a2f}
+/* v228 Reading speed line chart (teacher Growth tab and the pupil's My achievements) */
+.rg-wpm svg{width:100%;height:auto;display:block}
+.rg-wk{display:flex;gap:22px;margin-bottom:4px}
+.rg-wk b{display:block;font-size:1.7rem;line-height:1.1;color:#0a4b23}.rg-wk small{font-size:12.5px;color:#5d6b61}
+.rg-wk .up b{color:#1d8a40}.rg-wk .dn b{color:#c2410c}
+.rg-wg{stroke:#e3ecd9;stroke-width:1}.rg-wy{font-size:11px;fill:#7a8a7f;text-anchor:end}.rg-wx{font-size:11px;fill:#5d6b61;text-anchor:middle}
+.rg-wl{fill:none;stroke:#1565c0;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.rg-wpm circle{fill:#fff;stroke:#1565c0;stroke-width:3}
+.rg-wv{font-size:12px;font-weight:700;fill:#0d47a1;text-anchor:middle}
+.rg-kid{margin-bottom:16px}
+html.dark .rg-wk b{color:#e6f5ea}html.dark .rg-wg{stroke:#2a3a2f}html.dark .rg-wpm circle{fill:#16241b}html.dark .rg-wv{fill:#90caf9}
+/* v228 tidy: heatmap rows compact, plain names; pupil speed card title on its own line */
+.qc-htab th,.qc-htab td{border:0!important;background:none!important;text-transform:none!important;letter-spacing:0!important;padding:0 2px!important;height:auto!important}
+.qc-htab tbody th{background:#fff!important;font-size:13.5px;padding-right:12px!important}
+.qc-htab thead th{font-size:12.5px;padding-bottom:4px!important}
+.qc-htab tbody tr{background:none!important}
+html.dark .qc-htab tbody th{background:var(--sf,#16241b)!important}
+.rg-kid .ws-hd{flex-wrap:wrap;row-gap:2px}
+.rg-kid .ws-hd h2{white-space:nowrap}
+.rg-kid .ws-hd .rs-sub{flex-basis:100%;margin:0}
+.qc-htab{width:auto!important;min-width:0!important}
+.rg-wpm{max-width:640px}
+/* v229 Choose your role: Claude the Protector, in the same style as Bob's update popup (popup and the ?page=role page) */
+.role-pop[hidden]{display:none!important}
+.rp-box{position:relative;width:min(780px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fffbea;border:4px solid #1d1d1b;border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:grid;grid-template-columns:170px 1fr;align-items:end;animation:rp-in .28s ease-out}
+.rp-box .wn-tape{background:repeating-linear-gradient(-45deg,#ffd23f 0 18px,#0a4b23 18px 36px);border-color:#1d1d1b}
+.rp-claude{width:160px;height:auto;align-self:end;margin:10px 0 0 6px;animation:wn-bob 2.6s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(0,0,0,.2))}
+.rp-body{padding:16px 20px 20px 8px;color:#1d1d1b;min-width:0}
+.rp-body h2{margin:10px 0 6px;font-size:1.45rem;line-height:1.2;color:#17633a}
+.rp-body .role-grid{margin-top:12px}
+.rp-ok{margin-top:14px}
+.rp-wrap{display:grid;place-items:center;padding:8px 0}
+.rp-page{box-shadow:0 8px 24px rgba(0,0,0,.14)}
+@keyframes rp-in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.rp-box,.rp-claude{animation:none}}
+@media(max-width:600px){.rp-box{display:block}.rp-claude{float:left;width:80px;margin:12px 6px 4px 12px}.rp-body{padding:12px 14px 16px}.rp-body h2{font-size:1.2rem}}
+html.dark .rp-box{background:#fffbea}html.dark .rp-body,html.dark .rp-body .wn-say{color:#1d1d1b}
+.rp-box{padding:0!important}.rp-box>.wn-tape{margin:0!important}
+
+/* v230 Printables keep their own sheet look: the white panel is not used on tickets, passes, report cards, certificates and printouts; on paper there is never a panel */
+@media print{body.workspace .main{background:transparent!important;border-top:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important}body.workspace .main .card{border:0!important;box-shadow:none!important}}
+
+/* v230 Quick review, practice words from the heatmap, weekly summary, compare schools, heatmap page in the Section Data Report. Same cards, tape popup and colours as the rest. */
+.rv-qbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-left:6px solid #f2c230}
+.rv-qbar>div:first-child{display:grid;gap:2px}.rv-qbar b{font-size:1.15rem;color:#173d28}.rv-qbar small{color:#5d7166}
+.rv-qbar .buttonrow{display:flex;flex-wrap:wrap;gap:8px}
+.rv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.rv-chip{border:2px solid #e3eae5;background:#f3faf6;color:#173d28;border-radius:999px;padding:5px 12px;font:600 13px/1.3 var(--font-body);cursor:pointer;text-align:left}
+.rv-chip:hover,.rv-chip:focus-visible{border-color:#2a9461;background:#e6f4ec}
+html.dark .rv-qbar b{color:#e6efe3}html.dark .rv-chip{background:#22332a;border-color:#33473b;color:#e6efe3}
+button.qc-hc{border:0;cursor:pointer;font-family:inherit;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+button.qc-hc:hover,button.qc-hc:focus-visible{transform:scale(1.08);outline:3px solid #173d28;outline-offset:1px}
+.tp-box{max-width:520px}.tp-box .rp-body{display:grid;gap:10px}
+.tp-form{display:grid;gap:10px}.tp-lab{display:grid;gap:4px;font-weight:600;color:#173d28}
+.tp-form textarea{min-height:110px;width:100%;border:2px solid #e3eae5;border-radius:14px;padding:10px 12px;font:500 1.05rem/1.5 var(--font-body);resize:vertical}
+.tp-hint{margin:0;font-size:13px;line-height:1.45;color:#5d7166}
+.tp-form .buttonrow{display:grid;grid-template-columns:1fr;gap:8px;margin:0;width:100%}.tp-form .buttonrow .btn{justify-content:center;width:100%;min-width:0;margin:0}.tp-form .buttonrow .btn.primary{grid-column:1/-1}
+.tp-card{border-left:6px solid #2a9461}.tp-card .tp-from{color:#5d7166;font-size:13px;margin:-4px 0 10px}
+html.dark .tp-lab{color:#e6efe3}html.dark .tp-form textarea{background:#1b2a21;border-color:#33473b;color:#e6efe3}
+.wk-card .ws-hd .muted{font-size:13px}
+.wk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 10px}
+.wk-t{display:grid;justify-items:start;gap:2px;padding:12px 14px;border-radius:16px;background:#f3faf6;border:2px solid #e3eae5}
+.wk-t svg{width:20px;height:20px;color:#1c7a50}.wk-t b{font-size:1.6rem;line-height:1.1;color:#173d28}.wk-t b small{font-size:.9rem;color:#5d7166}.wk-t span{font-size:13px;color:#5d7166}
+.wk-t.warn{background:#fff7e0;border-color:#f6dc8a}.wk-t.warn svg{color:#b7791f}
+.wk-idle{margin:0 0 10px;font-size:14px;color:#26352b}.wk-idle.ok{color:#1c7a50;font-weight:600}
+.wk-acts{display:flex;flex-wrap:wrap;gap:8px}
+html.dark .wk-t{background:#22332a;border-color:#33473b}html.dark .wk-t b,html.dark .wk-idle{color:#e6efe3}html.dark .wk-t.warn{background:#3a3220;border-color:#5a4a20}
+@media (max-width:640px){.wk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rg-cmp .rg-row{grid-template-columns:minmax(120px,210px) 1fr auto}
+.rg-cmp .rg-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rg-cmp .rg-row b small{display:block;font-weight:500;font-size:12px;color:#5d7166}
+@media (max-width:640px){.rg-cmp .rg-row{grid-template-columns:minmax(90px,120px) 1fr auto}}
+.sd-heat th,.sd-heat td{text-align:center}.sd-heat td.sd-name{text-align:left}
+.sd-hc{display:inline-block;min-width:34px;padding:2px 4px;border-radius:6px;font-weight:700;font-size:11px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sd-hc.a{background:#2fa04f}.sd-hc.b{background:#f2c230;color:#5a4300}.sd-hc.c{background:#f28c28}.sd-hc.d{background:#e2457a}.sd-hc.na{background:#e9eee6;color:#7a8a80}
+.tp-card .rs-pwl li b{white-space:nowrap;align-self:center;grid-row:1/-1}
+#pc-backup .pc-btns{display:grid!important;grid-template-columns:1fr;gap:8px}#pc-backup .pc-btns .btn{width:100%;justify-content:center;margin:0}
+.sd-heat{table-layout:auto;width:100%}.sd-heat th{padding:6px 3px!important;height:auto!important;vertical-align:bottom}.sd-heat td{padding:4px 2px!important}.sd-heat .sd-hc{min-width:28px;font-size:10px}
+.sd-heat th small{display:block;font-size:9px;letter-spacing:.04em;color:#5d7166;font-weight:700}
+@media (max-width:640px){.rg-cmp .rg-row b{white-space:normal;font-size:13px;line-height:1.25}}

@@ -18,7 +18,7 @@ const RB_COLORS=[1=>['#f6c02c','#c99400','#a77a00'],2=>['#f28c28','#c4650f','#d9
 function rb_levels(int $pid):array{
  static $c=[];if(isset($c[$pid]))return $c[$pid];
  $start=pupil_start_level($pid);$fin=function_exists('finished_levels')?finished_levels($pid):[];$grade=pupil_grade($pid);$out=[];$cur=0;
- foreach(LEVEL_ORDER as $L){$pub=level_published($L);
+ foreach(level_sequence() as $L){$pub=level_published($L);
   $n=$pub?one('SELECT COUNT(*) total,COUNT(p.completed_at) done FROM lessons l JOIN modules m ON m.id=l.module_id LEFT JOIN pupil_progress p ON p.lesson_id=l.id AND p.pupil_id=? WHERE m.level_id=? AND l.published=1'.GRADE_SQL,[$pid,$L,$grade]):['total'=>0,'done'=>0];
   $pct=(int)$n['total']?(int)floor(100*(int)$n['done']/(int)$n['total']):0;
   $pt=function_exists('pt_result')&&$pub?pt_result($pid,$L):['n'=>0];$post=$pt['n']&&($pt['done']??0)>=$pt['n']?(int)$pt['pct']:null;
@@ -63,7 +63,7 @@ function rb_mini(int $pid):string{
   if($cur)$kid='<ellipse cx="'.($x+$bw/2).'" cy="'.($y-2).'" rx="12" ry="3" fill="#000" opacity=".16"/><image href="'.e($d['kid']).'" x="'.($x-3).'" y="'.($y-56).'" width="40" height="56" preserveAspectRatio="xMidYMax meet"/><g class="pfm-flag"><rect x="'.($x+$bw/2-18).'" y="'.($y-73).'" width="36" height="15" rx="7.5" fill="#0f5a2f" stroke="#fff" stroke-width="1.5"/><text x="'.($x+$bw/2).'" y="'.($y-62).'" text-anchor="middle" font-weight="800" font-size="8.5" fill="#fff">YOU</text></g>';}
  /* the Reading Castle on the top step */
  /* v205: the Reading Castle from the BULIG comic (app/castle.php), not the old drawing */
- $svg.=function_exists('castle_art')?'<svg x="223" y="16" width="52" height="43" viewBox="0 0 400 330" aria-hidden="true">'.preg_replace('~^<svg[^>]*>|</svg>$~','',castle_art('lbm')).'</svg>':'';
+ $svg.=false&&function_exists('castle_art')?'<svg x="223" y="16" width="52" height="43" viewBox="0 0 400 330" aria-hidden="true">'.preg_replace('~^<svg[^>]*>|</svg>$~','',castle_art('lbm')).'</svg>':'';
  $svg.='<rect x="0" y="'.$base.'" width="300" height="'.(260-$base).'" fill="#b7e09c"/><path d="M'.($x0-4).' '.$base.'H280" stroke="#7a5a2a" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/>';
  foreach([[30,250,'#ff8fab'],[96,252,'#ffd23f'],[170,249,'#9ad0ff'],[250,252,'#c3a2ff']] as [$fx,$fy,$fc])$svg.='<g transform="translate('.$fx.' '.$fy.')"><path d="M0 0v-7" stroke="#3e9a4a" stroke-width="2"/><circle cx="0" cy="-9" r="3.6" fill="'.$fc.'"/><circle cx="0" cy="-9" r="1.5" fill="#fff"/></g>';
  $svg.=$kid;
@@ -91,12 +91,15 @@ function rb_level_now(int $pid):string{
 /* ---------- Pupil: My reading board ---------- */
 function rb_view(array $u):void{
  $pid=(int)$u['id'];$d=rb_data($pid);$first=explode(' ',trim((string)$u['name']))[0];$now=$d['now'];
- echo pf_defs().'<div class="pageheading"><div><span class="eyebrow">MY READING PROGRESS BOARD</span><h1>Climb the reading ladder, '.e($first).'!</h1><p class="muted">'
-  .($now?'You are on '.e(rb_label($now)).'. '.($now['retry']?'Answer the post-test again to earn its ribbon.':'Finish a level to earn its ribbon!'):($d['left']?'Your teacher will choose your starting level soon.':'You finished every level. You reached the Reading Castle!')).'</p></div></div>'.friend_say('toby','flag',$d['left']?'Every level you finish, we climb higher together. Keep going!':'You reached the top! I planted our flag at the Reading Castle!');
- echo '<div class="lb-sum"><div><b>'.$d['ribbons'].'</b><small>'.($d['ribbons']===1?'ribbon':'ribbons').' earned</small></div><div><b>'.($now?'Level '.e(strtoupper($now['k'])?:(string)$now['n']):($d['left']?'—':'Done!')).'</b><small>where you are now</small></div><div><b>'.$d['left'].'</b><small>'.($d['left']===1?'level':'levels').' to the castle</small></div></div>';
- echo '<div class="lb-box" data-lb="'.e(json_encode($d,JSON_UNESCAPED_SLASHES)).'">'.(function_exists('castle_art')?'<template class="lb-castle-art">'.castle_art('lb').'</template>':'').'<ol class="lb-list">';
+ /* v227 the same panel as My road map: one card with the title, the buttons and the progress bar, and the ladder inside it */
+ $all=0;$fin=0;foreach($d['tiers'] as $t)foreach($t['parts'] as $p){$all++;if(in_array($p['s'],['done','skip'],true))$fin++;}
+ echo pf_defs().friend_say('toby','flag',$d['left']?'Every level you finish, we climb higher together. Keep going!':'You reached the top! I planted our flag at the Reading Castle!');
+ echo '<section class="card jy-card lb-panel" aria-label="My reading board"><div class="jy-head"><div><span class="eyebrow">MY READING PROGRESS BOARD</span><h1>'.e($first).'’s reading ladder</h1><p class="lb-now">'.e(($now?'You are on '.e(rb_label($now)).'. '.($now['retry']?'Answer the post-test again to earn its ribbon.':'Finish a level to earn its ribbon!'):($d['left']?'Your teacher will choose your starting level soon.':'You finished every level. You reached the Reading Castle!'))).'</p></div>'
+  .'<div class="jy-side"><div class="jy-links"><span class="lb-chip" title="Ribbons earned">'.icon('star').'<b>'.$d['ribbons'].'</b> '.($d['ribbons']===1?'ribbon':'ribbons').'</span><a class="btn secondary" href="?page=lessons">'.icon('book').'My road map</a></div>'
+  .'<div class="jy-prog"><b>'.$fin.' of '.$all.' levels done</b><progress max="'.max(1,$all).'" value="'.$fin.'" aria-label="Levels done"></progress></div></div></div>';
+ echo '<div class="lb-box" data-lb="'.e(json_encode($d,JSON_UNESCAPED_SLASHES)).'">'.(false&&function_exists('castle_art')?'<template class="lb-castle-art">'.castle_art('lb').'</template>':'').'<ol class="lb-list">';
  foreach($d['tiers'] as $t)foreach($t['parts'] as $p)echo '<li class="lb-'.e($p['s']).'"><b>Level '.$t['n'].e($p['k']?' '.$p['k']:'').'</b> '.e($p['t']).' · '.e(['done'=>$p['note']??'Finished','skip'=>$p['note']??'Started higher','cur'=>'You are here · '.$p['pct'].'% done','lock'=>'Locked'][$p['s']]).'</li>';
- echo '</ol></div><div class="lb-legend"><span><i class="g"></i>Finished</span><span><i class="y"></i>You are here</span><span><i class="k"></i>Locked</span><span><i class="r"></i>Ribbon: a level you finished'.(in_array('skip',array_merge(...array_map(fn($t)=>array_column($t['parts'],'s'),$d['tiers'])),true)?' or started above':'').'</span></div>';
+ echo '</ol></div></section><div class="lb-legend"><span><i class="g"></i>Finished</span><span><i class="y"></i>You are here</span><span><i class="k"></i>Locked</span><span><i class="r"></i>Ribbon: a level you finished'.(in_array('skip',array_merge(...array_map(fn($t)=>array_column($t['parts'],'s'),$d['tiers'])),true)?' or started above':'').'</span></div>';
 }
 
 /* ---------- Teacher: Reading Progress Report Card ---------- */
@@ -137,10 +140,10 @@ function rc_card(int $pid,string $teacher):string{
  $tr='';foreach($rows as $r)$tr.='<tr class="'.$r['state'].'"><td class="ds"><b>'.e($r['name']).'</b>'.($r['sub']!==''?'<small>'.e($r['sub']).'</small>':'').'</td><td>'.$r['rem'].'</td><td class="dt">'.e($r['date']).'</td><td><span class="sig"></span></td></tr>';
  $now=null;foreach(RB_STEPS as $n=>$parts)foreach($parts as [$L,$kk,$name])if($lv[$L]['s']==='cur')$now=['n'=>$n,'k'=>$kk,'t'=>$name,'pct'=>$lv[$L]['pct']];
  $allDone=!array_filter($lv,fn($x)=>$x['s']==='cur'||$x['s']==='lock');
- $nowText=$now?'Now on <b>Level '.e(strtoupper($now['k'])?:(string)$now['n']).' · '.e($now['t']).'</b> ('.$now['pct'].'% of its lessons done).':($allDone?'<b>Finished every level of BULIG.</b>':'The starting level is not set yet.');
+ $nowText=$now?'Now on <b>Level '.e(strtoupper($now['k'])?:(string)$now['n']).' · '.e($now['t']).'</b> ('.$now['pct'].'% of its lessons done).':($allDone?'<b>Finished every level of BULIG Quest.</b>':'The starting level is not set yet.');
  $head=trim($set('school_head',''));
  return '<article class="rc-page"><div class="rc-band">'.rc_logo('division').'<div class="rc-mid">Republic of the Philippines<b>Department of Education · Region X</b>'.e($div).'</div>'.rc_logo('school').'</div>'.rc_tribal(14,'rct'.$k.'a')
-  .'<div class="rc-title"><img src="assets/bulig-logo.png" alt="BULIG"><h1>Reading Progress Report Card<small>BEGINNING READING · ENGLISH</small></h1></div>'
+  .'<div class="rc-title"><img src="assets/bulig-quest-logo.png" alt="BULIG Quest"><h1>Reading Progress Report Card<small>BEGINNING READING · ENGLISH</small></h1></div>'
   .'<div class="rc-info"><div><label>Name</label><span>'.e($p['name']).'</span></div><div><label>LRN</label><span>'.e((string)($p['lrn']??'')).'</span></div><div><label>Grade &amp; Section</label><span>Grade '.(int)$p['grade_level'].' – '.e((string)$p['section']).'</span></div>'
   .'<div><label>School</label><span>'.e($set('school_name','')).'</span></div><div><label>School Year</label><span>'.e(function_exists('admin_school_year')?admin_school_year():'').'</span></div><div><label>Reading Teacher</label><span>'.e($teacher).'</span></div></div>'
   .'<div class="rc-grid"><div class="rc-ladder"><div class="rc-lh">THE READING LADDER</div><svg viewBox="0 0 200 '.($N*$RH).'" font-family="Poppins,sans-serif" aria-hidden="true">'.$svg.'</svg></div>'
@@ -154,7 +157,7 @@ function rc_view(array $u):void{
  if($sid){$s=owned_section($sid,$tid);$ids=array_map('intval',array_column(rows('SELECT u.id FROM users u JOIN pupil_sections ps ON ps.pupil_id=u.id JOIN teacher_pupils t ON t.pupil_id=u.id AND t.teacher_id=? WHERE ps.section_id=? AND u.active=1 ORDER BY u.name',[$tid,$sid]),'id'));$title='Grade '.(int)$s['grade_level'].' – '.$s['name'];$back='?page=sections';}
  else{own_pupil($pid);$ids=[$pid];$title=(string)val('SELECT name FROM users WHERE id=?',[$pid]);$back='?page=pupil&id='.$pid;}
  $logos=division_logo()!==''&&admin_setting('logo_school','')!=='';
- echo '<div class="no-print rc-actions"><div><span class="eyebrow">READING PROGRESS REPORT CARD</span><h1>'.e($title).'</h1><p class="muted">'.($sid?count($ids).' '.(count($ids)===1?'card':'cards').', one page each.':'One page, A4.').' Remarks, dates and the ladder come from BULIG. Sign the cards after printing.</p>'
+ echo '<div class="no-print rc-actions"><div><span class="eyebrow">READING PROGRESS REPORT CARD</span><h1>'.e($title).'</h1><p class="muted">'.($sid?count($ids).' '.(count($ids)===1?'card':'cards').', one page each.':'One page, A4.').' Remarks, dates and the ladder come from BULIG Quest. Sign the cards after printing.</p>'
   .(!$logos?'<p class="rc-tip">'.icon('info').'The Division and school logos print in the circles once your administrator uploads them in Settings → School info.</p>':'').'</div>'
   .'<div class="rc-btns"><a class="btn quiet" href="'.e($back).'">'.icon('arrow','flip').'Back</a>'.($ids?'<button type="button" class="btn primary" data-print>'.icon('download').'Print or save as PDF</button>':'').'</div></div>';
  if(!$ids){echo '<section class="card"><p class="muted">No pupils in this section yet.</p></section>';return;}
@@ -167,7 +170,7 @@ function rc_logo_settings():string{
  foreach(['division'=>'Division logo','school'=>'School logo'] as $w=>$label){$f=admin_setting('logo_'.$w,'');$has=$f!==''&&is_file(__DIR__.'/../public/'.$f);
   $own=!$has&&$w==='division'&&division_logo()!=='';   // no upload: the Sangay ng Bukidnon logo that comes with BULIG
   $h.='<div class="rc-logo-row">'.($has||$own?'<img src="'.e($has?$f:division_logo()).'" alt="'.e($label).'">':'<span class="rc-slot"><span>'.e($label).'</span></span>').'<div><b>'.e($label).'</b><form method="post" enctype="multipart/form-data" class="inline-form">'.csrf_field().'<input type="hidden" name="action" value="admin_logo"><input type="hidden" name="which" value="'.$w.'"><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required><button class="btn secondary small">'.($has?'Replace':'Upload').'</button></form>'
-   .($has?'<form method="post">'.csrf_field().'<input type="hidden" name="action" value="admin_logo_remove"><input type="hidden" name="which" value="'.$w.'"><button class="btn quiet small">Remove</button></form>':'<small class="muted">'.($own?'Using the Sangay ng Bukidnon logo that comes with BULIG. Upload only to use another one. ':'').'PNG, JPEG or WebP, smaller than 4 MB. A square picture looks best.</small>').'</div></div>';}
+   .($has?'<form method="post">'.csrf_field().'<input type="hidden" name="action" value="admin_logo_remove"><input type="hidden" name="which" value="'.$w.'"><button class="btn quiet small">Remove</button></form>':'<small class="muted">'.($own?'Using the Sangay ng Bukidnon logo that comes with BULIG Quest. Upload only to use another one. ':'').'PNG, JPEG or WebP, smaller than 4 MB. A square picture looks best.</small>').'</div></div>';}
  return $h.'</div></section>';
 }
 function rc_logo_action(string $action):void{

@@ -20,7 +20,7 @@ function finished_levels(int $pid):array{
  $out=[];foreach(rows('SELECT m.level_id,COUNT(*) total,COUNT(p.completed_at) done,MAX(p.completed_at) last FROM lessons l JOIN modules m ON m.id=l.module_id JOIN bulig_levels b ON b.id=m.level_id AND b.published=1 LEFT JOIN pupil_progress p ON p.lesson_id=l.id AND p.pupil_id=? WHERE l.published=1'.GRADE_SQL.' GROUP BY m.level_id ORDER BY '.level_order_sql('m.level_id'),[$pid,pupil_grade($pid)]) as $r)if((int)$r['total']>0&&(int)$r['total']===(int)$r['done']&&(!function_exists('pt_passed')||pt_passed($pid,(int)$r['level_id'])))$out[(int)$r['level_id']]=(string)$r['last'];
  return $out;
 }
-function level_cover(int $level):string{$f='assets/images/covers/level-'.$level.'.webp';return is_file(__DIR__.'/../public/'.$f)?$f:'assets/bulig-logo.png';}
+function level_cover(int $level):string{if(function_exists('studio_level_cover')&&($sc=studio_level_cover($level))!=='')return $sc;$f='assets/images/covers/level-'.$level.'.webp';return is_file(__DIR__.'/../public/'.$f)?$f:'assets/bulig-quest-logo.png';}
 
 /* ---------- certificates ---------- */
 /** v209 A name as it should print: "JUAN DELA CRUZ" or "juan dela cruz" → "Juan Dela Cruz". A word already written in
@@ -78,12 +78,12 @@ function certificate_html(array $p,int $level,string $date,string $teacher):stri
  $grade='Grade '.e((string)$p['grade_level']).((string)($p['section']??'')!==''?' · '.e(name_case((string)$p['section'])):'');
  $sign=fn($n,$r)=>'<div class="cz-sg"><b>'.($n!==''?e($n):'&nbsp;').'</b><i></i><span>'.$r.'</span></div>';
  return '<article class="cert-page"><div class="cert cz">'
-  .'<aside class="cz-side">'.cert_band_art().'<img class="cz-bulig" src="assets/brand/bulig-gamified.webp" alt="BULIG"><div class="cz-lvl"><b>'.e($code).'</b><span>LEVEL COMPLETED</span><small>'.e($title).'</small></div><img class="cz-kid" src="'.e($kid).'" alt=""></aside>'
-  .'<div class="cz-main">'.cert_main_art().'<img class="cz-mark" src="assets/brand/bulig-gamified-mark.webp" alt="" aria-hidden="true">'
+  .'<aside class="cz-side">'.cert_band_art().'<img class="cz-bulig" src="assets/brand/bulig-quest.webp" alt="BULIG Quest"><div class="cz-lvl"><b>'.e($code).'</b><span>LEVEL COMPLETED</span><small>'.e($title).'</small></div><img class="cz-kid" src="'.e($kid).'" alt=""></aside>'
+  .'<div class="cz-main">'.cert_main_art().'<img class="cz-mark" src="assets/brand/bulig-quest-mark.webp" alt="" aria-hidden="true">'
   .'<header class="cz-hd"><span class="cz-logos">'.$logo($dlogo,'Division logo').($slogo!==''?$logo($slogo,'School logo'):'').'</span><p>Republic of the Philippines<br><b>Department of Education</b><br>Schools Division of Bukidnon'.($school!==''?'<br><strong>'.e($school).'</strong>':'').'</p></header>'
   .'<h2 class="cz-t">Certificate of Completion</h2><i class="cz-gold"></i>'
   .'<p class="cz-s">This certificate is proudly presented to</p><h3 class="cert-name cz-name">'.e(name_case((string)$p['name'])).'</h3>'
-  .'<p class="cz-tx">'.$grade.', for successfully completing <b>'.e(level_label($level)).' · '.e($title).'</b> of the BULIG reading program. Given on '.e(date('F j, Y',strtotime($date))).'.</p>'
+  .'<p class="cz-tx">'.$grade.', for successfully completing <b>'.e(level_label($level)).' · '.e($title).'</b> of the BULIG Quest reading program. Given on '.e(date('F j, Y',strtotime($date))).'.</p>'
   .'<p class="cz-stars" aria-hidden="true">'.str_repeat('<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="#e2b93b" stroke="#c9a227" stroke-width="1"/></svg>',5).'</p>'
   .'<p class="cz-cheer">Congratulations! Keep reading, and keep growing.</p>'
   .'<div class="cz-sigs">'.$sign(name_case($teacher),'Class Adviser').$sign($head,'School Principal').'</div>'
@@ -121,9 +121,9 @@ function certificates_card(int $pid):string{
 function daily_goal_card(int $pid):string{
  $rows=rows('SELECT a.title FROM activity_completion c JOIN activities a ON a.id=c.activity_id WHERE c.pupil_id=? AND c.submitted_at>=CURDATE() AND c.prompt_snapshot<>? ORDER BY c.submitted_at DESC',[$pid,CLASS_DONE_MARK]);
  $n=count($rows);$pct=min(100,(int)round($n/DAILY_GOAL*100));$done=$n>=DAILY_GOAL;
- $h='<section class="card goal-card'.($done?' goal-done':'').'" data-goal="'.date('Y-m-d').'" aria-label="Today’s goal"><div class="goal-ring" data-p="'.$pct.'"><div><b>'.min($n,99).'/'.DAILY_GOAL.'</b><small>today</small></div></div><div class="goal-text"><span class="eyebrow">TODAY’S GOAL</span><h2>'.($done?'Goal reached! Great reading today.':($n?'Keep going! '.(DAILY_GOAL-$n).' more to reach your goal.':'Finish '.DAILY_GOAL.' activities today.')).'</h2><ul>';
+ $h='<section class="card goal-card'.($done?' goal-done':'').'" data-goal="'.date('Y-m-d').'" aria-label="Today’s goal"><img class="goal-ch" src="'.e(function_exists('friend_img')?friend_img('arah',$done?'cheer':'thumbs'):'').'" alt="" width="80" height="110" loading="lazy"><div class="goal-ring" data-p="'.$pct.'"><div><b>'.min($n,99).'/'.DAILY_GOAL.'</b><small>today</small></div></div><div class="goal-text"><span class="eyebrow">TODAY’S GOAL</span><h2>'.($done?'Goal reached! Great reading today.':($n?'Keep going! '.(DAILY_GOAL-$n).' more to reach your goal.':'Finish '.DAILY_GOAL.' activities today.')).'</h2><ul>';
  foreach(array_slice($rows,0,DAILY_GOAL) as $r)$h.='<li class="ok">'.icon('check').e($r['title']).'</li>';
- $h.='</ul>'.roxanne_goal($n,DAILY_GOAL);
+ $h.='</ul>';   // v216 a simpler Today's goal: the ring, the title and the button, with Max cheering at the side
  if(!$done){$nx=function_exists('next_learning_lesson')?next_learning_lesson($pid):null;
   $h.=$nx?'<a class="btn primary goal-go" href="?page=lesson&amp;id='.(int)$nx['id'].'" data-level="'.(int)$nx['level_id'].'" data-title="'.e($nx['subtitle']?:$nx['title']).'">'.($n?'One more! Keep going':'Start my next lesson').icon('arrow').'</a>'
    :'<a class="btn primary goal-go" href="?page=lessons">'.($n?'One more! Keep going':'Choose a lesson').icon('arrow').'</a>';}

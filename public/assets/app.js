@@ -71,6 +71,8 @@ const form=$('#activity-form');let draftTimer,submitting=false,drawingDirty=fals
 /* Drafts: typed answers save 0.65 s after typing stops. Drawings send the whole picture, so they save at most every 15 s while drawing, and right away when the pupil leaves the page. */let draftSlow=false;function draft(slow){if(!form||form.dataset.draft!=='on'||submitting)return;if(slow&&draftTimer&&draftSlow)return;clearTimeout(draftTimer);draftSlow=!!slow;draftTimer=setTimeout(()=>{draftTimer=null;saveDraft();},slow?15000:650);}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&draftTimer&&!submitting){clearTimeout(draftTimer);draftTimer=null;saveDraft();}});
 async function saveDraft(){if(submitting||form.dataset.draft!=='on')return;const data=new FormData(form);data.set('action','draft');const status=$('#draft-status');status.textContent='Saving your draft…';try{const res=await fetch('index.php',{method:'POST',body:data,credentials:'same-origin'});const result=await res.json();if(!res.ok||!result.saved)throw new Error(result.error||'Could not save');status.textContent='Draft saved';}catch(error){status.textContent=navigator.onLine===false?'Offline · choose Submit to keep your answer on this device':'Draft not saved. Check your connection before leaving.';}}
 if(form){
+ /* v216 Roxanne the Timekeeper: count the seconds this activity is open in front of the pupil (stops while the page is hidden) */
+ {let secs=0;const ti=document.createElement('input');ti.type='hidden';ti.name='time_secs';ti.value='0';form.append(ti);setInterval(()=>{if(document.visibilityState==='visible'&&secs<7200){secs++;ti.value=String(secs);}},1000);}
  form.addEventListener('input',()=>draft(false));
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(submitting)return;submitting=true;clearTimeout(draftTimer);
@@ -81,6 +83,7 @@ if(form){
   try{
    let res;try{res=await fetch('index.php',{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{Accept:'application/json'}});}catch(netError){if(window.buligOffline){await keepOffline();return;}throw netError;}
    const data=await res.json();if(!res.ok)throw new Error(data.error||'Your work could not be saved.');
+   if(data.vx)setTimeout(()=>showVx(data.vx,next&&!next.hidden?next.href:(next?next.href:'')),data.saved?350:150);   /* v213 Victory / Try again */
    feedback.replaceChildren();feedback.className='answer-feedback '+(data.saved?'success':'tryagain');
    const title=document.createElement('strong');title.textContent=data.message;feedback.append(title);
    if(data.saved){
@@ -377,12 +380,12 @@ document.querySelectorAll('.tf-toast').forEach(t=>setTimeout(()=>t.remove(),4600
  if(+get('bulig-install-later')>Date.now())return;
  const ua=navigator.userAgent||'';const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const icon='<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- function bar(text,action){const b=document.createElement('div');b.className='install-bar';b.setAttribute('role','region');b.setAttribute('aria-label','Install BULIG');
+ function bar(text,action){const b=document.createElement('div');b.className='install-bar';b.setAttribute('role','region');b.setAttribute('aria-label','Install BULIG Quest');
   b.innerHTML='<img src="assets/brand/bulig-app-medium.png" alt="" width="40" height="40"><div><strong>Install BULIG</strong><span></span></div>'+(action?'<button type="button" class="btn primary install-go">'+icon+'Install</button>':'')+'<button type="button" class="install-later" aria-label="Not now">Not now</button>';
   b.querySelector('span').textContent=text;b.querySelector('.install-later').addEventListener('click',()=>{set('bulig-install-later',String(Date.now()+7*864e5));b.remove();});
   if(action)b.querySelector('.install-go').addEventListener('click',()=>action(b));document.body.appendChild(b);return b;}
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();const ev=e;if(document.querySelector('.install-bar'))return;
-  bar('Add BULIG to your home screen and open it like an app.',b=>{ev.prompt();ev.userChoice.finally(()=>b.remove());});});
+  bar('Add BULIG Quest to your home screen and open it like an app.',b=>{ev.prompt();ev.userChoice.finally(()=>b.remove());});});
  window.addEventListener('appinstalled',()=>{const b=document.querySelector('.install-bar');if(b)b.remove();});
  if(ios&&/safari/i.test(ua)&&!/crios|fxios|edgios/i.test(ua))setTimeout(()=>bar('Tap the Share button, then “Add to Home Screen”.',null),1500);
 })();
@@ -462,7 +465,7 @@ document.querySelectorAll('.tf-toast').forEach(t=>setTimeout(()=>t.remove(),4600
   const house=(x,y,c)=>`<g transform="translate(${x} ${y})"><rect x="18" y="-66" width="10" height="20" fill="#9a6230"/><circle class="pfm-smoke" cx="23" cy="-72" r="6" fill="#fff"/><rect x="-30" y="-34" width="60" height="46" fill="#fff8e8" stroke="#d9c39a" stroke-width="2"/><path d="M-38 -30 L0 -64 L38 -30Z" fill="${c}"/><rect x="-8" y="-12" width="16" height="24" rx="2" fill="#8a5527"/><rect x="-24" y="-24" width="12" height="11" fill="#8fd3ff" stroke="#fff" stroke-width="2"/><rect x="12" y="-24" width="12" height="11" fill="#8fd3ff" stroke="#fff" stroke-width="2"/></g>`;
   const fence=(x,y,n)=>`<g transform="translate(${x} ${y})"><rect x="0" y="-14" width="${n*18}" height="4" fill="#c48a4f"/><rect x="0" y="-4" width="${n*18}" height="4" fill="#c48a4f"/>${Array.from({length:n+1},(_,k)=>`<rect x="${k*18-3}" y="-22" width="6" height="26" rx="2" fill="#a9703a"/>`).join('')}</g>`;
   const ct=box.querySelector('template.pf-map-castle'),castleArt=ct?ct.innerHTML.replace(/^<svg[^>]*>|<\/svg>$/g,''):'';   // the castle from the BULIG comic (app/castle.php)
-  const castleOn=data.level==='Level 7',fx=end.x>W/2?end.x-(wide?230:150):end.x+(wide?230:150),cbox=castleOn?(wide?[fx-140,end.y-210,280,231]:[fx-96,end.y-144,192,158]):null;
+  const castleOn=false,fx=end.x>W/2?end.x-(wide?230:150):end.x+(wide?230:150),cbox=castleOn?(wide?[fx-140,end.y-210,280,231]:[fx-96,end.y-144,192,158]):null;
   const roadNearby=buligRoadNearby(pts);
   const far=(x,y)=>!roadNearby(x,y,wide?70:56,true)&&P.every(q=>Math.hypot(q.x-x,q.y-y)>(wide?80:60)&&!(Math.abs(q.x-x)<(wide?120:95)&&y>q.y+20&&y<q.y+110))&&Math.abs(y-riverY)>70&&Math.abs(y-townY)>100&&Math.abs(y-pondY)>60&&(!castleOn||Math.hypot(x-fx,y-end.y)>(wide?170:110))&&y>220;
   const L=[];if(townY>0){L.push(house(W*.16,townY+10,'#d6452f'),house(W*.84,townY+20,'#2a6cc0'),fence(W*.06,townY+60,wide?5:3),fence(W*(wide?.76:.7),townY+70,wide?5:3));if(wide)L.push(house(W*.06,townY+40,'#ff8a2a'));}
@@ -565,7 +568,7 @@ document.querySelectorAll('.tf-toast').forEach(t=>setTimeout(()=>t.remove(),4600
 
 /* Done in class: Class Demo panel and pupil learning path (v36) */
 (function(){
- document.querySelectorAll('.cd-bar i[data-w]').forEach(i=>{i.style.width=i.dataset.w+'%';});
+ document.querySelectorAll('.cd-bar i[data-w],.mon-bar b[data-w]').forEach(i=>{i.style.width=i.dataset.w+'%';});
  const ov=document.getElementById('cd-panel'),openB=document.querySelector('[data-cd-open]');if(!ov||!openB)return;
  const f=ov.querySelector('form'),btn=f.querySelector('[data-cd-submit] span');
  const count=()=>{const n=f.querySelectorAll('input[name="pupils[]"]:checked').length;btn.textContent=n?'Mark done for '+n+' '+(n===1?'pupil':'pupils'):'Choose pupils first';f.querySelector('[data-cd-submit]').disabled=!n;
@@ -639,7 +642,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
  dlg.querySelector('[data-help-close]')?.addEventListener('click',()=>dlg.close?dlg.close():dlg.removeAttribute('open'));
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
  /* "Something is not working" goes to the BULIG team, not the teacher: show the box for what happened (v176) */
- dlg.addEventListener('change',()=>{const bug=!!dlg.querySelector('input[name="reason"][value="bug"]:checked'),w=dlg.querySelector('[data-bug-what]'),b=dlg.querySelector('.hp-send');if(w)w.hidden=!bug;if(b)b.textContent=bug?'Tell the BULIG team':'Tell my teacher';});
+ dlg.addEventListener('change',()=>{const bug=!!dlg.querySelector('input[name="reason"][value="bug"]:checked'),w=dlg.querySelector('[data-bug-what]'),b=dlg.querySelector('.hp-send');if(w)w.hidden=!bug;if(b)b.textContent=bug?'Tell the BULIG Quest team':'Tell my teacher';});
  const t=document.querySelector('.hp-toast');if(t)setTimeout(()=>t.classList.add('hp-gone'),8000);
 })();
 
@@ -748,9 +751,10 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
  if(shade){shade.addEventListener('click',e=>{if(e.target.closest('[data-jy-x]'))jyClose();});document.addEventListener('click',e=>{if(!shade.hidden&&!e.target.closest('.jy-pops,.jy-stop,.jy-jeep'))jyClose();});document.addEventListener('keydown',e=>{if(e.key==='Escape')jyClose();});}
  const ctp=box.querySelector('template.jy-castle'),castleArt=ctp?ctp.innerHTML.replace(/^<svg[^>]*>|<\/svg>$/g,''):'';
  function build(){const phone=box.clientWidth<=700;if(phone===lastWide&&box.querySelector('svg.jy-svg'))return;lastWide=phone;
-  const W=phone?340:1200,H=phone?1080:620,Z=phone?1:1.3,d=phone?'M60,1016 C200,1016 290,934 280,852 S70,770 70,677 S280,595 280,501 S70,419 70,326 S240,256 290,185':'M60,530 C220,530 170,300 320,300 S470,530 610,520 S740,290 880,300 S1060,530 1110,420',sky=phone?H*.13:H*.34;
+  /* v216 PC: a taller map and a longer road with deeper curves, so the level stops have more room between them */
+  const W=phone?340:1200,H=phone?1080:720,Z=phone?1:1.3,d=phone?'M60,1016 C200,1016 290,934 280,852 S70,770 70,677 S280,595 280,501 S70,419 70,326 S240,256 290,185':'M60,650 C230,650 160,300 320,300 S470,650 610,640 S740,290 880,300 S1080,650 1110,520',sky=phone?H*.13:H*.3;
   let seed=5;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
-  box.innerHTML=`<svg class="jy-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="My BULIG journey"><defs><linearGradient id="jy-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#e8f8ff"/></linearGradient><linearGradient id="jy-gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6e48f"/><stop offset="1" stop-color="#86c96a"/></linearGradient><pattern id="jy-rice" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)"><rect width="10" height="10" fill="#c7ec8f"/><path d="M0 5h10" stroke="#9fd16b" stroke-width="2"/></pattern><linearGradient id="jy-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2c4"/><stop offset=".5" stop-color="#c8eab0"/><stop offset="1" stop-color="#b7e09c"/></linearGradient><linearGradient id="jy-sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe8ff"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient><linearGradient id="jy-mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d7a0"/><stop offset="1" stop-color="#cde9c0"/></linearGradient><radialGradient id="jy-sun" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6b8"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#f6a609"/></radialGradient><linearGradient id="jy-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc86"/><stop offset="1" stop-color="#1d7a3c"/></linearGradient><linearGradient id="jy-cur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f29a0c"/></linearGradient><linearGradient id="jy-open" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe9d4"/></linearGradient><linearGradient id="jy-lock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f1"/><stop offset="1" stop-color="#cfd5cb"/></linearGradient><radialGradient id="jy-shine" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><pattern id="jy-tuft" width="60" height="44" patternUnits="userSpaceOnUse"><path d="M10 30q2-8 4 0q2-10 4 0M40 12q2-7 4 0q2-9 4 0" stroke="#9fd284" stroke-width="2" fill="none" stroke-linecap="round"/></pattern><filter id="jy-sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0e3b28" flood-opacity=".22"/></filter></defs><rect width="${W}" height="${H}" fill="url(#jy-sky)"/><g class="jy-bg"></g><g class="jy-road"></g><g class="jy-deco"></g><g class="jy-stops"></g><g class="jy-top"></g></svg>`;
+  box.innerHTML=`<svg class="jy-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="My BULIG Quest journey"><defs><linearGradient id="jy-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#e8f8ff"/></linearGradient><linearGradient id="jy-gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6e48f"/><stop offset="1" stop-color="#86c96a"/></linearGradient><pattern id="jy-rice" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)"><rect width="10" height="10" fill="#c7ec8f"/><path d="M0 5h10" stroke="#9fd16b" stroke-width="2"/></pattern><linearGradient id="jy-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2c4"/><stop offset=".5" stop-color="#c8eab0"/><stop offset="1" stop-color="#b7e09c"/></linearGradient><linearGradient id="jy-sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe8ff"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient><linearGradient id="jy-mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d7a0"/><stop offset="1" stop-color="#cde9c0"/></linearGradient><radialGradient id="jy-sun" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6b8"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#f6a609"/></radialGradient><linearGradient id="jy-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc86"/><stop offset="1" stop-color="#1d7a3c"/></linearGradient><linearGradient id="jy-cur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f29a0c"/></linearGradient><linearGradient id="jy-open" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe9d4"/></linearGradient><linearGradient id="jy-lock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f1"/><stop offset="1" stop-color="#cfd5cb"/></linearGradient><radialGradient id="jy-shine" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><pattern id="jy-tuft" width="60" height="44" patternUnits="userSpaceOnUse"><path d="M10 30q2-8 4 0q2-10 4 0M40 12q2-7 4 0q2-9 4 0" stroke="#9fd284" stroke-width="2" fill="none" stroke-linecap="round"/></pattern><filter id="jy-sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0e3b28" flood-opacity=".22"/></filter></defs><rect width="${W}" height="${H}" fill="url(#jy-sky)"/><g class="jy-bg"></g><g class="jy-road"></g><g class="jy-deco"></g><g class="jy-stops"></g><g class="jy-top"></g></svg>`;
   const svg=box.firstChild,q=c=>svg.querySelector('.jy-'+c);
   /* v205: the same scenery as each level's road map: meadow with grass tufts, sky band, sun with rays, green mountains, clouds and birds */
   const mt=sky*.42;let b=`<rect width="${W}" height="${H}" fill="url(#jy-grass)"/><rect width="${W}" height="${H}" fill="url(#jy-tuft)" opacity=".7"/><rect width="${W}" height="${sky}" fill="url(#jy-sky2)"/>`;
@@ -759,15 +763,16 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
   b+=`<g class="pfm-cloud">${(phone?[[W*.08,22,.9],[W*.5,40,.7]]:[[W*.06,26,1.2],[W*.42,46,1],[W*.64,20,.8]]).map(([x,y,k])=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0 14a10 10 0 0 1 16-9 13 13 0 0 1 24 3 8 8 0 0 1 2 16H4a9 9 0 0 1-4-10z" fill="#fff"/>`).join('')}</g><g class="pfm-birds" transform="translate(${W*.3} 6)">${[[0,40],[22,30],[40,44]].map(([x,y])=>`<path class="pfm-bird" d="M${x} ${y}q5-5 10 0q5-5 10 0" stroke="#3b5d74" stroke-width="2" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
   q('bg').innerHTML=b;
   q('road').innerHTML=`<path d="${d}" fill="none" stroke="#0e3b28" stroke-opacity=".16" stroke-width="58" stroke-linecap="round" transform="translate(0 7)"/><path d="${d}" fill="none" stroke="#e9ddb8" stroke-width="58" stroke-linecap="round"/><path class="jy-trail" d="${d}" fill="none" stroke="#ffd54a" stroke-width="58" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#5f6570" stroke-width="40" stroke-linecap="round"/><path class="jy-r pfm-dash" d="${d}" fill="none" stroke="#ffd54a" stroke-width="3" stroke-linecap="round"/>`;
-  const path=q('r'),L=path.getTotalLength(),at=t=>path.getPointAtLength(Math.max(0,Math.min(L,t))),CP=window.__cp||D.cp||'b',pos=items.map((_,i)=>L*(.03+i*(D.l8&&CP!=='b'?.8:.94)/(N-1))),pts=pos.map(at);
+  const path=q('r'),L=path.getTotalLength(),at=t=>path.getPointAtLength(Math.max(0,Math.min(L,t))),CP=window.__cp||D.cp||'b',pos=items.map((_,i)=>L*(.04+i*.92/Math.max(1,N-1))),pts=pos.map(at);
   const CUR=items.findIndex(it=>it.s==='cur'),allDone=items.every(it=>it.s==='done'||it.s==='skip'),J=CUR>=0?CUR:allDone?-1:items.findIndex(it=>it.s!=='done'&&it.s!=='skip');
   const reach=CUR>=0?CUR:allDone?N-1:items.reduce((m,it,i)=>it.s==='done'||it.s==='skip'?i:m,-1);q('trail').setAttribute('stroke-dasharray',reach<0?`0 ${L*2}`:allDone?`${L} ${L}`:`${pos[reach]} ${L*2}`);
-  const jw=phone?96:180,jp=J>=0?pts[J]:at(L*.995),jh=jw*.78,jy=jp.y-jh*.86,py=jy-30*Z,boxes=[],keep=[[jp.x-jw/2,jy,jw,jh]];if(J>=0)keep.push([jp.x-40*Z,py-34*Z,80*Z,64*Z]);
+  /* v216 Jeepy drives on the road a little behind the stop of the pupil's level; the gold level stop stays on the road like the others */
+  const jw=phone?84:132,sp=J>=0?pts[J]:null,jp=J>=0?at(pos[J]-(phone?62:96)):at(L*.995),jh=jw*.78,jy=jp.y-jh*.86,py=sp?sp.y:0,boxes=[],keep=[[jp.x-jw/2,jy,jw,jh]];if(J>=0)keep.push([sp.x-30*Z,sp.y-90*Z,60*Z,120*Z]);
   const hit=(a,c)=>a[0]<c[0]+c[2]&&c[0]<a[0]+a[2]&&a[1]<c[1]+c[3]&&c[1]<a[1]+a[3];
-  const end=at(L),cw=phone?150:230,ch=cw*.825,sx=D.l8?(CP==='b'?(phone?end.x-cw-30:end.x+30):phone?end.x-cw-34-(CP==='c'?8:0):end.x-cw*.62):phone?end.x-cw*.62:end.x-cw*.58,sy=D.l8?(CP==='b'?(phone?end.y-ch-230:end.y-ch*.95-70):phone?end.y-ch*.62-(CP==='c'?40:0):end.y-ch-30-(CP==='c'?46:0)):end.y-ch*(phone?.98:.9);   /* v208: with the road going on to Level 8, the castle stands beside the road, not on it */boxes.push([sx,sy+ch*.12,cw,ch*.8]);   // the Reading Castle at the end of the road
+  const end=at(L),cw=phone?150:230,ch=cw*.825,sx=D.l8?(CP==='b'?(phone?end.x-cw-30:end.x+30):phone?end.x-cw-34-(CP==='c'?8:0):end.x-cw*.62):phone?end.x-cw*.62:end.x-cw*.58,sy=D.l8?(CP==='b'?(phone?end.y-ch-230:end.y-ch*.95-70):phone?end.y-ch*.62-(CP==='c'?40:0):end.y-ch-30-(CP==='c'?46:0)):end.y-ch*(phone?.98:.9);   /* v216 no Reading Castle: the space goes to the level cards */   // the Reading Castle at the end of the road
   const pref=phone?(i,p)=>p.x>W/2?'l':'r':i=>['b','b','t','t','b','t','b','t','b'][i%9];
   const order=items.map((_,i)=>i);if(CUR>=0){order.splice(CUR,1);order.unshift(CUR);}   // the current level's card is placed first: the others move out of its way
-  order.forEach(i=>{const it=items[i],p=pts[i],cur=i===CUR,F=phone?1:1.4,w=(cur?150:124)*F,h=(cur?54:34)*F,dn=it.s==='done',sk=it.s==='skip',lk=it.s==='lock';
+  order.forEach(i=>{const it=items[i],p=pts[i],cur=i===CUR,F=phone?1:(N>10?1.12:1.4),w=(cur?150:124)*F,h=(cur?54:34)*F,dn=it.s==='done',sk=it.s==='skip',lk=it.s==='lock';
    const place=sd=>{const off=cur&&(sd==='r'||sd==='l')?jw/2+16:34*Z;let lx,ly;if(sd==='r'){lx=p.x+off;ly=p.y-h/2}else if(sd==='l'){lx=p.x-off-w;ly=p.y-h/2}else if(sd==='b'){lx=p.x-w/2;ly=p.y+36*Z}else{lx=p.x-w/2;ly=p.y-36*Z-h}return [Math.max(6,Math.min(W-w-6,lx)),ly];};
    let lx,ly,ps=cur&&!phone?'l':pref(i,p);for(const sd of [ps,'b','t','l','r']){[lx,ly]=place(sd);const bx=[lx,ly,w,h];if(ly>4&&ly+h<H-4&&!keep.some(k=>hit(k,bx))&&!boxes.some(k=>hit(k,bx))&&!pts.some((d,j)=>j!==i&&j!==J&&hit([d.x-22*Z,d.y-22*Z,44*Z,44*Z],bx)))break;[lx,ly]=place(ps);}
    boxes.push([lx,ly,w,h]);
@@ -784,7 +789,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
   const roadSamples=[];for(let t=0;t<L;t+=28)roadSamples.push(at(t));   // v205: fewer samples (much faster on phones)
   const roadNearby=buligRoadNearby(roadSamples);
   const near=(x,y,r)=>{if(roadNearby(x,y,r))return true;return boxes.some(([bx,by,bw,bh])=>x>bx-r*.6&&x<bx+bw+r*.6&&y>by-r*.3&&y<by+bh+r*1.7)};
-  let dc=phone?'':`<path d="M${W*.03} ${H*.97}L${W*.05} ${H*.84}L${W*.2} ${H*.84}L${W*.22} ${H*.97}Z" fill="url(#jy-rice)" opacity=".9"/>`,n=0;dc+=castleArt?`<g class="jy-castle-g"><ellipse cx="${sx+cw/2}" cy="${sy+ch*.96}" rx="${cw*.52}" ry="${ch*.09}" fill="#000" opacity=".13"/><svg x="${sx}" y="${sy}" width="${cw}" height="${ch}" viewBox="0 0 400 330">${castleArt}</svg></g>`:school(sx+cw/2,sy+ch,phone?.62:.85);const tree=(x,y,k,c1)=>`<g transform="translate(${x} ${y}) scale(${k*.8})"><ellipse cx="4" cy="20" rx="26" ry="7" fill="#2a5a2a" opacity=".18"/><g class="pfm-sway"><rect x="-6" y="-8" width="12" height="28" rx="4" fill="#8a5527"/><circle cx="0" cy="-30" r="26" fill="#3e9a4a"/><circle cx="-16" cy="-16" r="18" fill="#3e9a4a"/><circle cx="16" cy="-16" r="18" fill="#3e9a4a"/><circle cx="-4" cy="-34" r="20" fill="${c1}"/><circle cx="-14" cy="-20" r="12" fill="${c1}"/><circle cx="-10" cy="-42" r="8" fill="#fff" opacity=".22"/></g></g>`;
+  let dc=phone?'':`<path d="M${W*.03} ${H*.97}L${W*.05} ${H*.84}L${W*.2} ${H*.84}L${W*.22} ${H*.97}Z" fill="url(#jy-rice)" opacity=".9"/>`,n=0;dc+='';   /* v216 the Reading Castle is removed */const tree=(x,y,k,c1)=>`<g transform="translate(${x} ${y}) scale(${k*.8})"><ellipse cx="4" cy="20" rx="26" ry="7" fill="#2a5a2a" opacity=".18"/><g class="pfm-sway"><rect x="-6" y="-8" width="12" height="28" rx="4" fill="#8a5527"/><circle cx="0" cy="-30" r="26" fill="#3e9a4a"/><circle cx="-16" cy="-16" r="18" fill="#3e9a4a"/><circle cx="16" cy="-16" r="18" fill="#3e9a4a"/><circle cx="-4" cy="-34" r="20" fill="${c1}"/><circle cx="-14" cy="-20" r="12" fill="${c1}"/><circle cx="-10" cy="-42" r="8" fill="#fff" opacity=".22"/></g></g>`;
   const pine=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k*.8})"><ellipse cx="3" cy="16" rx="20" ry="6" fill="#2a5a2a" opacity=".18"/><g class="pfm-sway"><rect x="-4" y="2" width="8" height="14" fill="#7a4a22"/><path d="M0 -58 L-22 -20 H22Z" fill="#2f8a4b"/><path d="M0 -40 L-26 4 H26Z" fill="#267a40"/></g></g>`;
   const books=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k*.8})"><rect x="-22" y="-8" width="44" height="10" rx="2" fill="#d6452f"/><rect x="-18" y="-18" width="40" height="10" rx="2" fill="#2a6cc0"/><rect x="-20" y="-28" width="38" height="10" rx="2" fill="#f6c02c"/></g>`;
   const rock=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-16 6q-2-14 10-16q12-4 20 6q4 10-4 10z" fill="#b8bfb3"/></g>`;
@@ -792,8 +797,8 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
   for(let k=0;k<900&&n<(phone?16:26);k++){const x=20+rnd()*(W-40),y=sky+30+rnd()*(H-sky-40),s=(phone?.55:.7)+((y-sky)/(H-sky))*.45;if(near(x,y,phone?46:50))continue;dc+=kinds[n%kinds.length](x,y,s);boxes.push([x-20,y-50*s,40,50*s]);n++;}
   for(let k=0;k<300&&n<(phone?26:44);k++){const x=rnd()*W,y=sky+30+rnd()*(H-sky-30);if(!near(x,y,24)){dc+=flowers(x,y);n++;}}q('deco').innerHTML=dc;
   const pose=CUR>=0?'stop':allDone?'done':'wait',g=document.createElementNS(NS,'g');g.setAttribute('class','jy-jeep');g.setAttribute('role','img');g.setAttribute('aria-label','Jeepy the Jeepney'+(J>=0?' at Level '+items[J].n:', every level finished'));
-  g.innerHTML=(J>=0&&CUR>=0?`<ellipse class="jy-glow" cx="${jp.x}" cy="${jp.y+8}" rx="${jw*.55}" ry="13" fill="#2a9461" opacity=".3"/>`:'')+`<ellipse cx="${jp.x}" cy="${jp.y+6}" rx="${jw*.38}" ry="7" fill="#000" opacity=".22"/><image href="${esc(D.jy[pose])}" x="${jp.x-jw/2}" y="${jy}" width="${jw}" height="${jh}" preserveAspectRatio="xMidYMax meet"/>`
-   +(J>=0?`<g class="jy-pin" transform="translate(${jp.x} ${py}) scale(${Z})"><circle class="pfm-ring" r="24" fill="none" stroke="#ffd23f" stroke-width="5"/><circle cy="5" r="22" fill="${CUR>=0?'#c97a00':'#9aa395'}"/><circle r="22" fill="url(#jy-${CUR>=0?'cur':'lock'})" stroke="#fff" stroke-width="4"/><text y="7" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">${esc(items[J].n)}</text><ellipse cx="-6" cy="-10" rx="11" ry="6" fill="url(#jy-shine)"/><g class="pfm-flag"><rect x="-48" y="-60" width="96" height="26" rx="13" fill="#0f5a2f" stroke="#fff" stroke-width="2.5"/><path d="M-7 -35l7 8 7-8z" fill="#0f5a2f"/><text y="-42.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${CUR>=0?'YOU ARE HERE':'NEXT STOP'}</text></g></g>`:'');
+  g.innerHTML=(J>=0&&CUR>=0?`<ellipse class="jy-glow" cx="${sp.x}" cy="${sp.y+8}" rx="${36*Z}" ry="13" fill="#2a9461" opacity=".3"/>`:'')+`<ellipse cx="${jp.x}" cy="${jp.y+6}" rx="${jw*.38}" ry="7" fill="#000" opacity=".22"/><image href="${esc(D.jy[pose])}" x="${jp.x-jw/2}" y="${jy}" width="${jw}" height="${jh}" preserveAspectRatio="xMidYMax meet"/>`
+   +(J>=0?`<g class="jy-pin" transform="translate(${sp.x} ${py}) scale(${Z})"><circle class="pfm-ring" r="24" fill="none" stroke="#ffd23f" stroke-width="5"/><circle cy="5" r="22" fill="${CUR>=0?'#c97a00':'#9aa395'}"/><circle r="22" fill="url(#jy-${CUR>=0?'cur':'lock'})" stroke="#fff" stroke-width="4"/><text y="7" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">${esc(items[J].n)}</text><ellipse cx="-6" cy="-10" rx="11" ry="6" fill="url(#jy-shine)"/><g class="pfm-flag"><rect x="-48" y="-60" width="96" height="26" rx="13" fill="#0f5a2f" stroke="#fff" stroke-width="2.5"/><path d="M-7 -35l7 8 7-8z" fill="#0f5a2f"/><text y="-42.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${CUR>=0?'YOU ARE HERE':'NEXT STOP'}</text></g></g>`:'');
   q('top').prepend(g);
   /* v208 Level 8, still being built: past the Reading Castle a sky island with Level 8, joined by a broken bridge that
      Bob the Worker is building (cones and an Under Construction sign). Tapping it shows "coming soon". */
@@ -828,12 +833,12 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
     b+=`<rect x="${g0+2}" y="${RY+24}" width="8" height="16" rx="2" fill="${dk}" transform="rotate(25 ${g0+6} ${RY+32})"/>`;
     if(SY==='c'){const cx=g1+40,cb=RY-6,ch2=TH+70;b+=`<g class="jy-l8-crane"><rect x="${cx-3}" y="${cb-ch2}" width="6" height="${ch2}" fill="#f6b400"/><path d="M${cx-3} ${cb-ch2} ${Array.from({length:6},(_,k)=>`L${cx+3} ${cb-ch2+k*ch2/6+ch2/12} L${cx-3} ${cb-ch2+(k+1)*ch2/6}`).join(' ')}" stroke="#c98a00" stroke-width="1.4" fill="none"/><rect x="${cx-60}" y="${cb-ch2-6}" width="78" height="6" fill="#f6b400"/><rect x="${cx+8}" y="${cb-ch2-2}" width="12" height="10" fill="#555"/><rect x="${cx-8}" y="${cb-ch2+4}" width="14" height="10" rx="2" fill="#f6b400"/><path d="M${cx-48} ${cb-ch2} V${cb-TH-28}" stroke="#333" stroke-width="1.4"/><rect x="${cx-66}" y="${cb-TH-28}" width="36" height="6" rx="1" fill="${st}"/><rect x="${cx-10}" y="${cb-6}" width="20" height="6" fill="#555"/></g>`;}
     return {svg:b,g0,g1};};
-   let bg='',fg='',CONT=null;if(CP==='c'){const gx=sx+cw/2,gy=sy+ch*.93,rp=at(L*.985);bg+=`<ellipse cx="${gx}" cy="${gy+6}" rx="${cw*.62}" ry="${ch*.2}" fill="#a9d98a"/><ellipse cx="${gx}" cy="${gy}" rx="${cw*.56}" ry="${ch*.15}" fill="#bfe6a0"/><path d="M${rp.x} ${rp.y} Q${(rp.x+gx)/2+(phone?-20:30)} ${(rp.y+gy)/2} ${gx} ${gy}" fill="none" stroke="#d8c48a" stroke-width="${phone?14:18}" stroke-linecap="round"/><path d="M${rp.x} ${rp.y} Q${(rp.x+gx)/2+(phone?-20:30)} ${(rp.y+gy)/2} ${gx} ${gy}" fill="none" stroke="#efe2b6" stroke-width="${phone?10:13}" stroke-linecap="round" stroke-dasharray="1 0"/>`;}const bobW=phone?40:56,bobH=bobW*600/276;let L8x,L8y;
+   let bg='',fg='',CONT=null,NEXT='';if(CP==='c'){const gx=sx+cw/2,gy=sy+ch*.93,rp=at(L*.985);bg+=`<ellipse cx="${gx}" cy="${gy+6}" rx="${cw*.62}" ry="${ch*.2}" fill="#a9d98a"/><ellipse cx="${gx}" cy="${gy}" rx="${cw*.56}" ry="${ch*.15}" fill="#bfe6a0"/><path d="M${rp.x} ${rp.y} Q${(rp.x+gx)/2+(phone?-20:30)} ${(rp.y+gy)/2} ${gx} ${gy}" fill="none" stroke="#d8c48a" stroke-width="${phone?14:18}" stroke-linecap="round"/><path d="M${rp.x} ${rp.y} Q${(rp.x+gx)/2+(phone?-20:30)} ${(rp.y+gy)/2} ${gx} ${gy}" fill="none" stroke="#efe2b6" stroke-width="${phone?10:13}" stroke-linecap="round" stroke-dasharray="1 0"/>`;}const bobW=phone?40:56,bobH=bobW*600/276;let L8x,L8y;
    if(!phone){
     const RY=end.y-20,rx0=W+90+BO,rx1=W+320+BO,L8=W+EX-120;L8x=L8;L8y=RY;
     bg+=`<rect x="${W}" y="0" width="${EX}" height="${H}" fill="url(#jy-grass)"/><rect x="${W}" y="0" width="${EX}" height="${H}" fill="url(#jy-tuft)" opacity=".7"/><rect x="${W-1}" y="0" width="${EX+1}" height="${sky}" fill="url(#jy-sky2)"/><path d="M${W-1} ${sky+8} Q${W+EX*.5} ${sky-30} ${W+EX} ${sky+4} V${sky+50} H${W-1}Z" fill="#c8eab0"/>`;
     bg+=`<path d="M${W-1} ${sky*.8} L${W+EX*.22} ${sky*.42+10} L${W+EX*.4} ${sky*.7} L${W+EX*.62} ${sky*.36} L${W+EX*.8} ${sky*.66} L${W+EX} ${sky*.5} V${sky+20} H${W-1}Z" fill="url(#jy-mtn)"/><path d="M${W+EX*.62-16} ${sky*.36+16} L${W+EX*.62} ${sky*.36} L${W+EX*.62+16} ${sky*.36+16}Z" fill="#fff"/><path d="M${W-1} ${sky-6} Q${W+EX*.5} ${sky-24} ${W+EX} ${sky+2} V${sky+50} H${W-1}Z" fill="#c8eab0"/>`+`<ellipse cx="${W+BO+300}" cy="${sky+30}" rx="30" ry="11" fill="#e9d9a6"/><ellipse cx="${W+BO+300}" cy="${sky+30}" rx="24" ry="8" fill="#7fd0f2"/><path d="M${W+BO+284} ${sky+28}q6-3 12 0" stroke="#fff" stroke-width="1.6" fill="none"/>`+river([[W+BO+300,sky+32,14],[W+BO+282,sky+70,40],[W+BO+232,RY-90,110],[W+BO+205,RY,190],[W+BO+215,RY+70,205],[W+BO+260,H-60,215],[W+BO+250,H+20,225]]);
-    bg+=rd(`M${end.x} ${end.y} C${c1(80)} ${rx0-90} ${RY} ${rx0-12} ${RY}`)+rd(`M${rx1+12} ${RY} H${L8x} C${L8x+50} ${RY} ${L8x+60} ${RY-80} ${W+EX+30} ${RY-120}`);CONT=[L8x+64,RY-86,W+EX+10,RY-118];
+    bg+=rd(`M${end.x} ${end.y} C${c1(80)} ${rx0-90} ${RY} ${rx0-12} ${RY}`)+rd(`M${rx1+12} ${RY} H${L8x} C${L8x+60} ${RY} ${W+EX-50} ${RY-20} ${W+EX-34} ${RY-80} S${W+EX+6} ${Math.max(sky+40,RY-150)} ${W+EX+70} ${Math.max(sky+30,RY-160)}`);CONT=[W+EX-20,Math.max(sky+40,RY-150),W+EX+20,Math.max(sky+30,RY-160)];NEXT=`M${L8x} ${RY} C${L8x+60} ${RY} ${W+EX-50} ${RY-20} ${W+EX-34} ${RY-80} S${W+EX+6} ${Math.max(sky+40,RY-150)} ${W+EX+70} ${Math.max(sky+30,RY-160)}`;
     const br=bridge(rx0-16,rx1+16,RY,RY+64);fg+=`<g class="jy-l8-bridge">${br.svg}</g>`;
     fg+=barrier(br.g0-4,RY-10)+barrier(br.g1+26,RY-10)+cone(rx0-40,RY+32)+cone(rx0-24,RY+36)+sign(rx0-70,RY+92);
     fg+=`<g class="jy-l8-bob"><ellipse cx="${rx0-56}" cy="${RY+30}" rx="${bobW*.4}" ry="4" fill="#000" opacity=".18"/><image href="assets/images/characters/bob-blueprint.webp" x="${rx0-56-bobW/2}" y="${RY+30-bobH}" width="${bobW}" height="${bobH}"/></g>`;
@@ -841,7 +846,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
     const RY=top+190,rx0=96,rx1=226;L8x=44;L8y=RY;
     bg+=`<rect x="0" y="${top}" width="${W}" height="${EY+sky+12}" fill="url(#jy-grass)"/><rect x="0" y="${top}" width="${W}" height="${EY+sky+12}" fill="url(#jy-tuft)" opacity=".7"/><rect x="0" y="${top}" width="${W}" height="70" fill="url(#jy-sky2)"/>`;
     bg+=mtns(-10,W+10,top+74)+`<ellipse cx="200" cy="${top+86}" rx="24" ry="9" fill="#e9d9a6"/><ellipse cx="200" cy="${top+86}" rx="19" ry="6.5" fill="#7fd0f2"/>`+river([[200,top+88,12],[188,top+120,40],[164,RY-40,110],[160,RY,140],[150,RY+50,150],[80,top+300,165],[-40,top+330,175]]);
-    bg+=rd(`M${end.x} ${end.y} C${c1(90)} ${rx1+80} ${RY+6} ${rx1+10} ${RY}`)+rd(`M${rx0-10} ${RY} H${L8x} C${L8x-34} ${RY-30} ${L8x-6} ${top+100} ${L8x+70} ${top+60}`);CONT=[L8x+30,top+86,L8x+92,top+52];
+    bg+=rd(`M${end.x} ${end.y} C${c1(90)} ${rx1+80} ${RY+6} ${rx1+10} ${RY}`)+rd(`M${rx0-10} ${RY} H${L8x} C${L8x-14} ${RY} ${L8x-6} ${top+128} ${-70} ${top+112}`);CONT=[-40,top+112,-20,top+112];NEXT=`M${L8x} ${RY} C${L8x-14} ${RY} ${L8x-6} ${top+128} ${-70} ${top+112}`;
     const br=bridge(rx0-14,rx1+14,RY,RY+56);fg+=`<g class="jy-l8-bridge">${br.svg}</g>`;
     fg+=barrier(br.g0-4,RY-10)+barrier(br.g1+26,RY-10)+cone(rx1+34,RY+30)+cone(rx1+50,RY+33)+sign(end.x-92,RY+80);
     fg+=`<g class="jy-l8-bob"><ellipse cx="${rx1+66}" cy="${RY-22}" rx="${bobW*.4}" ry="4" fill="#000" opacity=".18"/><image href="assets/images/characters/bob-blueprint.webp" x="${rx1+66-bobW/2}" y="${RY-22-bobH}" width="${bobW}" height="${bobH}"/></g>`;
@@ -853,10 +858,22 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
     if(CS==='a')fg+=`<g class="pfm-birds" transform="translate(${cx2-60} ${cy2-40})"><path class="pfm-bird" d="M0 10q5-5 10 0q5-5 10 0M24 2q4-4 8 0q4-4 8 0" stroke="#3b5d74" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;}
    /* the Level 8 stop (grey, with a dashed yellow "Coming soon" label) */
    const lw=phone?96:150,lh=phone?38:46,lx8=Math.max(4,Math.min(W+EX-lw-4,L8x-lw/2)),ly8=L8y+(phone?30:34);
-   fg+=`<a class="jy-stop jy-lock jy-l8" tabindex="0" role="button" aria-label="Level 8, under construction"><g transform="translate(${L8x} ${L8y}) scale(${Z})"><ellipse cx="0" cy="24" rx="20" ry="6" fill="#000" opacity=".16"/><circle cy="5" r="20" fill="#9aa395"/><circle r="20" fill="url(#jy-lock)" stroke="#fff" stroke-width="4"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#6b746c">8</text></g><g filter="url(#jy-sh)"><rect x="${lx8}" y="${ly8}" width="${lw}" height="${lh}" rx="${lh/2}" fill="#fff" stroke="#f6c02c" stroke-width="2" stroke-dasharray="6 4"/></g><text x="${lx8+lw/2}" y="${ly8+17}" text-anchor="middle" font-size="${phone?11:12.5}" font-weight="800" fill="#8a958d">Level 8</text><text x="${lx8+lw/2}" y="${ly8+(phone?30:35)}" text-anchor="middle" font-size="${phone?8.6:9.5}" fill="#b07a00" font-weight="700">Coming soon</text></a>`;
+   fg+=`<a class="jy-stop jy-lock jy-l8" tabindex="0" role="button" aria-label="${esc(D.l8n||'Level 8')}, under construction"><g transform="translate(${L8x} ${L8y}) scale(${Z})"><ellipse cx="0" cy="24" rx="20" ry="6" fill="#000" opacity=".16"/><circle cy="5" r="20" fill="#9aa395"/><circle r="20" fill="url(#jy-lock)" stroke="#fff" stroke-width="4"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#6b746c">8</text></g><g filter="url(#jy-sh)"><rect x="${lx8}" y="${ly8}" width="${lw}" height="${lh}" rx="${lh/2}" fill="#fff" stroke="#f6c02c" stroke-width="2" stroke-dasharray="6 4"/></g><text x="${lx8+lw/2}" y="${ly8+17}" text-anchor="middle" font-size="${phone?11:12.5}" font-weight="800" fill="#8a958d">${esc(D.l8n||'Level 8')}</text><text x="${lx8+lw/2}" y="${ly8+(phone?30:35)}" text-anchor="middle" font-size="${phone?8.6:9.5}" fill="#b07a00" font-weight="700">Coming soon</text></a>`;
+   /* v212 Levels 9 to 14 ahead, on the road after Level 8: the same circle as Level 8, each one fainter, fading away */
+   if(NEXT){const tp=document.createElementNS(NS,'path');tp.setAttribute('d',NEXT);q('bg').appendChild(tp);const TL=tp.getTotalLength();let t=phone?48:62,st=phone?40:50;
+    fg+=`<g class="jy-more" tabindex="0" role="button" aria-label="More levels are coming">`;let lab=null,pts=[];
+    for(let k=0;k<6&&t<TL-6;k++){const P=tp.getPointAtLength(t),op=(.85*Math.pow(.74,k)).toFixed(2),sc=(Z*(1-(phone?.12:.08)*k)).toFixed(2);pts.push(P);if(!lab)lab=P;
+     fg+=`<g opacity="${op}" transform="translate(${P.x.toFixed(1)} ${P.y.toFixed(1)}) scale(${sc})"><ellipse cx="0" cy="24" rx="20" ry="6" fill="#000" opacity=".16"/><circle cy="5" r="20" fill="#9aa395"/><circle r="20" fill="url(#jy-lock)" stroke="#fff" stroke-width="4"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#6b746c">${9+k}</text></g>`;
+     t+=st;st*=phone?.82:.86;}
+    tp.remove();
+    if(pts[phone?0:2])lab=pts[phone?0:2];
+    if(lab)fg+=`<text x="${(lab.x+(phone?-14:-34)).toFixed(1)}" y="${(lab.y+(phone?-50:6)).toFixed(1)}" text-anchor="${phone?'start':'end'}" font-size="${phone?11:13}" font-weight="800" fill="#2f5d43" stroke="#fff" stroke-width="3" paint-order="stroke">More levels coming</text>`;
+    fg+=`</g>`;}
    q('bg').insertAdjacentHTML('beforeend',bg);
    const gx8=document.createElementNS(NS,'g');gx8.setAttribute('class','jy-l8-g');gx8.innerHTML=fg;q('top').appendChild(gx8);
    const go=ev=>{ev.preventDefault();if(window.buligSoonOverlay)window.buligSoonOverlay({title:'Level 8 is under construction',text:'Bob the Worker is still building the bridge to Level 8. It is not ready yet. Keep reading, and you will be one of the first to cross when it opens!',img:'assets/images/characters/bob-blueprint.webp'});};
+   const more=ev=>{ev.preventDefault();if(window.buligSoonOverlay)window.buligSoonOverlay({title:'More levels are coming',text:'Levels 9 to 14 are on the way. Keep reading and finishing your levels: new adventures are being built for you!',img:'assets/images/characters/bob-blueprint.webp'});};
+   gx8.querySelectorAll('.jy-more').forEach(x=>{x.style.cursor='pointer';x.addEventListener('click',more);x.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' ')more(ev);});});
    gx8.querySelectorAll('.jy-l8,.jy-l8-bob,.jy-l8-bridge').forEach(x=>{x.style.cursor='pointer';x.addEventListener('click',go);x.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' ')go(ev);});});}
   buligMapAnimations(svg);if(J>=0){const pj=document.querySelector('[data-jy-pop="'+J+'"]');if(pj)g.addEventListener('click',()=>jyPop(pj,g.querySelector('image')));else if(items[J].h)g.addEventListener('click',()=>{location.href=items[J].h;});}}
  build();let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(build,200);});
@@ -871,8 +888,10 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
  const COL={1:['#f6c02c','#c99400','#a77a00'],2:['#f28c28','#c4650f','#d9690f'],3:['#e2457a','#b3275a','#c92a62'],4:['#3d9be0','#2470b0','#1f78c8'],5:['#7a4bc0','#55308f','#6a3cb0'],6:['#19a7a0','#0f7a75','#0f8f88'],7:['#2fa04f','#1d7a3c','#1d8a40']};
  const wrap=(t,n)=>{const w=t.split(' '),L=[];let c='';for(const x of w){if((c+' '+x).trim().length>n&&c){L.push(c);c=x;}else c=(c+' '+x).trim();}if(c)L.push(c);return L;};
  let last=null;
- function build(){const wide=card.clientWidth>700;if(wide===last&&svg.childNodes.length)return;last=wide;
-  const T=data.tiers,N=T.length,W=wide?1000:420,TOP=wide?240:210,TH=wide?112:136,X0=wide?70:66,SW=wide?66:8,BW=wide?88:50,XR=W-(wide?22:8),BASE=TOP+N*TH,H=BASE+(wide?150:130);
+ function build(){const cw=card.clientWidth,wide=cw>520;
+  /* v227 tablets and small laptops: the wide staircase is drawn at a size close to the card, so it is not huge and the words stay readable */
+  const W=wide?Math.max(760,Math.min(1300,Math.round(cw*1.28/20)*20)):420,mid=wide&&W<1100;if(W===last&&svg.childNodes.length)return;last=W;
+  const T=data.tiers,N=T.length,TOP=wide?200:210,TH=wide?(mid?84:66):136,X0=wide?70:66,SW=wide?(mid?Math.round(36+(W-760)/340*30):66):8,BW=wide?88:50,XR=W-(wide?22:8),BASE=TOP+N*TH,H=BASE+(wide?110:130);
   const X=i=>X0+i*SW,Yt=i=>BASE-(i+1)*TH;
   let s=`<defs><linearGradient id="lb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe8ff"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient><linearGradient id="lb-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2c4"/><stop offset=".5" stop-color="#c8eab0"/><stop offset="1" stop-color="#b7e09c"/></linearGradient><linearGradient id="lb-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cc"/><stop offset="1" stop-color="#f2d9a0"/></linearGradient><linearGradient id="lb-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc86"/><stop offset="1" stop-color="#1d7a3c"/></linearGradient><linearGradient id="lb-cur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f29a0c"/></linearGradient><linearGradient id="lb-lock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f1"/><stop offset="1" stop-color="#b9c1b4"/></linearGradient><linearGradient id="lb-mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d7a0"/><stop offset="1" stop-color="#cde9c0"/></linearGradient><linearGradient id="lb-castle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e8"/><stop offset="1" stop-color="#ead9b4"/></linearGradient><radialGradient id="lb-shine" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="lb-sun" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#f6a700"/></radialGradient><pattern id="lb-tuft" width="60" height="44" patternUnits="userSpaceOnUse"><path d="M10 30q2-8 4 0q2-10 4 0M40 12q2-7 4 0q2-9 4 0" stroke="#9fd284" stroke-width="2" fill="none" stroke-linecap="round"/></pattern></defs>`;
   /* meadow, sky, sun, mountains, clouds, birds: the road map's scenery */
@@ -900,7 +919,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
   deco.sort((a,b)=>a.y-b.y);s+=deco.map(o=>o.g).join('');
   /* the castle at the top: the goal */
   /* v205: the Reading Castle from the BULIG comic (app/castle.php), the same one as on the road maps */
-  {const ct=box.querySelector('template.lb-castle-art'),art=ct?ct.innerHTML.replace(/^<svg[^>]*>|<\/svg>$/g,''):'',k=castle.k,cw=200*k,ch=cw*.825;
+  if(false){const ct=null,art='',k=castle.k,cw=200*k,ch=cw*.825;   /* v216 the Reading Castle is removed */
    s+=`<g transform="translate(${castle.x} ${castle.y})"><path d="M${-100*k} ${70*k} Q0 ${30*k} ${100*k} ${70*k}Z" fill="#9fd284"/>${art?`<svg x="${-cw/2}" y="${78*k-ch}" width="${cw}" height="${ch}" viewBox="0 0 400 330">${art}</svg>`:''}</g>`;}
   /* START HERE sign on the ground */
   s+=`<g transform="translate(${wide?X0+18:X0-14} ${BASE+(wide?30:26)}) scale(${wide?1:.8})"><rect x="-3" y="0" width="7" height="48" fill="#8a5527"/><rect x="-50" y="-6" width="104" height="32" rx="10" fill="#fff8e8" stroke="#b08a4e" stroke-width="3"/><text x="2" y="16" text-anchor="middle" font-weight="800" font-size="14" fill="#17633a">START HERE</text></g>`;
@@ -915,7 +934,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
    else g+=`<text x="${cx}" y="${cy+R*.36}" text-anchor="middle" font-weight="800" font-size="${R*.95}" fill="#fff">${esc(label)}</text>`;
    return g+`<ellipse cx="${cx-R*.25}" cy="${cy-R*.45}" rx="${R*.5}" ry="${R*.28}" fill="url(#lb-shine)"/>`;};
   const ribbon=(cx,cy,k,col,st,date)=>{if(st==='lock')return `<circle cx="${cx}" cy="${cy}" r="${22*k}" fill="none" stroke="#cfd5cb" stroke-width="2.5" stroke-dasharray="5 5"/>`;
-   if(st==='cur')return `<g class="lb-wait"><circle cx="${cx}" cy="${cy}" r="${22*k}" fill="#fffaf0" stroke="${col[0]}" stroke-width="2.5" stroke-dasharray="5 5"/><text x="${cx}" y="${cy+6*k}" text-anchor="middle" font-weight="800" font-size="${18*k}" fill="${col[0]}">?</text></g>${k>=1?`<text x="${cx}" y="${cy+40*k}" text-anchor="middle" font-weight="700" font-size="11" fill="${col[2]}">Next ribbon!</text>`:''}`;
+   if(st==='cur')return `<g class="lb-wait"><circle cx="${cx}" cy="${cy}" r="${22*k}" fill="#fffaf0" stroke="${col[0]}" stroke-width="2.5" stroke-dasharray="5 5"/><text x="${cx}" y="${cy+6*k}" text-anchor="middle" font-weight="800" font-size="${18*k}" fill="${col[0]}">?</text></g>${k>=1&&!wide?`<text x="${cx}" y="${cy+40*k}" text-anchor="middle" font-weight="700" font-size="11" fill="${col[2]}">Next ribbon!</text>`:''}`;
    const sc=['#ffd23f','#c99400'];let pts='';for(let a=0;a<32;a++){const r=(a%2?20:24)*k,t=a*Math.PI/16;pts+=`${(cx+r*Math.cos(t)).toFixed(1)},${(cy+r*Math.sin(t)).toFixed(1)} `;}
    return `<g class="lb-ribbon"><path d="M${cx-12*k} ${cy+10*k}l-8 ${26*k} 8-5 6 8 6-${28*k}z" fill="${col[1]}"/><path d="M${cx+12*k} ${cy+10*k}l8 ${26*k}-8-5-6 8-6-${28*k}z" fill="${col[0]}"/><polygon points="${pts}" fill="${sc[0]}" stroke="${sc[1]}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${15*k}" fill="${col[0]}" stroke="#fff" stroke-width="2"/><path d="M${cx} ${cy-9*k}l${2.6*k} ${5.6*k} ${6*k} ${.7*k}-${4.5*k} ${4.1*k} ${1.2*k} ${6*k}-${5.3*k}-${3*k}-${5.3*k} ${3*k} ${1.2*k}-${6*k}-${4.5*k}-${4.1*k} ${6*k}-${.7*k}z" fill="#fff"/></g>${date?`<text x="${cx}" y="${cy+46*k}" text-anchor="middle" font-weight="700" font-size="${10.5*k+.5}" fill="#6b5a45">${esc(date)}</text>`:''}`;};
   T.forEach((t,i)=>{const x=X(i),y=Yt(i),col=COL[t.n];const st=t.parts.every(p=>p.s==='lock')?'lock':'';
@@ -926,10 +945,10 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
    const px=x+BW+(wide?18:16),pw=XR-px-(wide?10:6),parts=t.parts,np=parts.length;
    parts.forEach((p,j)=>{let bx,by,bw,bh;if(wide||np===1){bw=(pw-(np-1)*12)/np;bx=px+j*(bw+12);by=y+8;bh=TH-16;}else{bw=pw;bx=px;bh=(TH-20)/2;by=y+8+j*(bh+4);}
     const half=!wide&&np>1,R=wide?(np>1?22:26):(half?14:19),dcx=bx+R+(wide?14:9),dcy=by+bh/2-(half?0:(wide?4:6));
-    const rk=wide?1:(half?.62:.78),rx=bx+bw-(wide?40:(half?20:26)),ry=by+bh/2-(wide?8:(half?2:8));
-    const tx=dcx+R+(wide?14:8),room=rx-(wide?34:(half?18:20))-tx,full=(p.k?p.k+' · ':'')+p.t,maxL=half?2:(wide?2:4),base=wide?(np>1?19:22):(half?13:15);let fs=base,lines=wrap(full,Math.floor(room/(fs*.56)));while(lines.length>maxL&&fs>(wide?14:11)){fs-=.5;lines=wrap(full,Math.floor(room/(fs*.56)));}
+    const tight=mid&&np>1,rk=tight?.72:wide?1:(half?.62:.78),rx=bx+bw-(tight?26:wide?40:(half?20:26)),ry=by+bh/2-(wide?8:(half?2:8));
+    const tx=dcx+R+(tight?10:wide?14:8),room=rx-(tight?20:wide?34:(half?18:20))-tx,full=(p.k?p.k+' · ':'')+p.t,maxL=half?2:(wide?(mid?2:1):4),base=wide?(np>1?17:19):(half?13:15);let fs=base,lines=wrap(full,Math.floor(room/(fs*.56)));while(lines.length>maxL&&fs>(wide?(mid?11:12):11)){fs-=.5;lines=wrap(full,Math.floor(room/(fs*.56)));}
     const sub=p.s==='done'?(wide?(p.note||'Finished'):(p.short||'Finished')):p.s==='cur'?(p.sub?(wide?p.sub:(p.subshort||p.sub)):(wide?`You are here · ${p.pct}% done`:`${p.pct}% done`)):p.s==='skip'?(wide?(p.note||'Started higher'):(p.short||'Started higher')):'Locked';
-    const tl=lines.slice(0,maxL),lh=fs*1.18,ty=by+bh/2-((tl.length-1)*lh)/2+(half?fs*.35:-(wide?4:4));
+    const tl=lines.slice(0,maxL),lh=fs*1.18,ty=by+bh/2-((tl.length-1)*lh)/2+(half?fs*.35:(wide?-2:-4));
     const lab=`Level ${p.k||t.n}: ${p.t}. ${p.s==='done'?(p.note||'Finished'):p.s==='cur'?'You are here, '+p.pct+'% done':p.s==='skip'?(p.note||'Started higher'):'Locked'}`;
     s+=`<a class="lb-sign lb-${p.s}"${p.h?` href="${esc(p.h)}"`:' tabindex="0" role="button"'} aria-label="${esc(lab)}"><rect x="${bx}" y="${by+3}" width="${bw}" height="${bh}" rx="${wide?16:12}" fill="#000" opacity=".08"/><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${wide?16:12}" fill="#fff" stroke="${p.s==='cur'?'#f6c02c':p.s==='lock'?'#e2e6df':col[0]}" stroke-width="${p.s==='cur'?3:2}"/>`
      +disc(dcx,dcy,R,p.s,p.k||String(t.n))
@@ -969,7 +988,7 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
  $('[data-mc-clear]').addEventListener('click',clear);
  const stopAll=()=>{clearInterval(tick);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;};
  mic.addEventListener('click',async()=>{say('');if(!navigator.mediaDevices||!window.MediaRecorder){say('Voice messages do not work in this browser. Please type your reply.');return;}
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){say('BULIG cannot use the microphone. Allow the microphone for this site, then try again.');return;}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){say('BULIG Quest cannot use the microphone. Allow the microphone for this site, then try again.');return;}
   const type=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   parts=[];mr=new MediaRecorder(stream,type?{mimeType:type}:undefined);mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};mr.start(250);t0=Date.now();time.textContent='0:00';
   tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);time.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s>=120)go.click();},250);mode();});
@@ -982,12 +1001,74 @@ document.querySelectorAll('.rv-item form').forEach(f=>{const t=f.querySelector('
    const u=new URL(location.href);u.searchParams.set('t',Date.now());u.hash='msg-end';location.replace(u.toString());}
   catch(x){say(x.message||'It could not be sent. Please check the internet and try again.');busy=false;go.disabled=false;voice=null;mode();}});
  mode();})();
+// Message safety: a pupil's message is checked while typing and sent without leaving the page. A blocked message stays in the box with a kind note.
+(()=>{const uid=+(document.querySelector('meta[name="bulig-uid"]')||{}).content||0;if(!uid)return;
+ const csrf=(document.querySelector('meta[name="csrf"]')||{}).content||'';
+ document.querySelectorAll('form.mc-send').forEach(f=>{const ta=f.querySelector('textarea[name="body"]'),go=f.querySelector('.mc-go'),err=f.querySelector('[data-mc-err]');if(!ta)return;
+  let t=null,seq=0,bad=false;
+  /* v225 the note stays, but Send works: an unkind word sent counts as a warning (3 warnings: XP taken and a 5-minute pause) */
+  let lockT=null;
+  const show=(m)=>{bad=!!m;f.classList.toggle('wf-bad',bad);ta.setAttribute('aria-invalid',bad?'true':'false');if(err){err.textContent=m||'';err.classList.toggle('wf-warn',bad);}};
+  const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const lock=(secs)=>{clearInterval(lockT);if(!(secs>0)){f.classList.remove('wf-locked');ta.disabled=false;if(go)go.disabled=false;return;}
+   const end=Date.now()+secs*1000;f.classList.add('wf-locked');ta.disabled=true;if(go)go.disabled=true;
+   const tick=()=>{const l=Math.max(0,Math.round((end-Date.now())/1000));if(err){err.textContent='Chat is paused. You can send again in '+fmt(l)+'.';err.classList.add('wf-warn');}const c=document.querySelector('[data-wf-count]');if(c)c.textContent=fmt(l);if(!l){clearInterval(lockT);lock(0);if(err)err.textContent='';}};tick();lockT=setInterval(tick,1000);};
+  const pop=(w,msg,secs)=>{const old=document.querySelector('.wf-pop');if(old)old.remove();
+   const third=w&&w.lock>0||secs>0;const img='assets/images/characters/claude-'+(third?'sad':'worried')+'.webp';
+   const el=document.createElement('div');el.className='wf-pop'+(third?' wf-pop-lock':'');el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');
+   const dots=w?Array.from({length:w.of},(_,i)=>'<i class="'+(i<w.n?'on':'')+'"></i>').join(''):'';
+   el.innerHTML='<div class="wf-pop-box"><img src="'+img+'" alt="Claude the Protector" width="120" height="150"><div class="wf-pop-tx"><b class="wf-pop-k">'+(third?'CHAT PAUSED':'WARNING '+(w?w.n+' OF '+w.of:''))+'</b><h3>'+(third?'Let’s take a short break':'Please use kind words')+'</h3><p></p>'+(dots?'<span class="wf-dots" aria-hidden="true">'+dots+'</span>':'')+(third?'<span class="wf-pop-time">You can chat again in <b data-wf-count>5:00</b></span>':'')+'<button type="button" class="btn primary">Okay, I understand</button></div></div>';
+   el.querySelector('p').textContent=msg||'';document.body.append(el);const b=el.querySelector('button');b.focus();b.addEventListener('click',()=>el.remove());};
+  const check=async()=>{const v=ta.value;if(!v.trim()){show('');return;}const n=++seq;const d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text',v);
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(n!==seq)return;show(j.ok?'':j.tip);}catch(e){}};
+  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(check,350);});
+  if(ta.value.trim())check();
+  /* a pause that is still running when the page opens */
+  (async()=>{try{const d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text','');const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(j.lock>0)lock(j.lock);}catch(e){}})();
+  f.addEventListener('submit',async e=>{if(e.defaultPrevented)return;e.preventDefault();if(f.dataset.busy||f.classList.contains('wf-locked'))return;f.dataset.busy='1';if(go)go.disabled=true;
+   const d=new FormData(f);d.set('ajax','1');
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok){delete f.dataset.busy;if(go)go.disabled=false;
+     if(j.warn||j.why==='lock'){const secs=j.why==='lock'?j.lock:(j.warn&&j.warn.lock)||0;pop(j.warn,j.error,secs);if(secs>0)lock(secs);else show(j.error);return;}
+     show(j.error||'It could not be sent. Please try again.');return;}
+    const u=new URL(location.href);u.searchParams.set('t',Date.now());u.hash='msg-end';location.replace(u.toString());}
+   catch(x){delete f.dataset.busy;if(go)go.disabled=false;if(err)err.textContent='It could not be sent. Please check the internet and try again.';}});
+ });})();
+// Message safety (admin): word lists as chips, and "Try a message" checks while typing
+(()=>{const c=document.getElementById('message-safety');if(!c)return;const csrf=(document.querySelector('meta[name="csrf"]')||{}).content||'';
+ const form=c.querySelector('[data-wf-form]'),dirty=c.querySelector('[data-wf-dirty]');
+ const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+ c.querySelectorAll('[data-wf-list]').forEach(box=>{const k=box.dataset.wfList,chips=box.querySelector('[data-wf-chips]'),inp=box.querySelector('[data-wf-in]'),raw=box.querySelector('[data-wf-raw]'),none=box.querySelector('.wf-none'),n=c.querySelector('[data-wf-n="'+(k==='wf_add'?'add':'allow')+'"]');
+  const words=()=>[...chips.querySelectorAll('.wf-chip')].map(x=>x.firstChild.textContent);
+  const sync=()=>{const w=words();raw.value=w.join('\n');none.hidden=w.length>0;if(n)n.textContent=w.length;if(dirty)dirty.hidden=false;};
+  const add=()=>{const vals=inp.value.split(',').map(v=>v.trim()).filter(Boolean);const have=words().map(w=>w.toLowerCase());
+   vals.forEach(v=>{v=v.slice(0,60);if(have.includes(v.toLowerCase())){const o=[...chips.querySelectorAll('.wf-chip')].find(x=>x.firstChild.textContent.toLowerCase()===v.toLowerCase());if(o){o.classList.remove('wf-flash');void o.offsetWidth;o.classList.add('wf-flash');}return;}
+    const s=document.createElement('span');s.className='wf-chip wf-new';s.innerHTML=esc(v)+'<button type="button" aria-label="Remove '+esc(v)+'" data-wf-x>×</button>';chips.insertBefore(s,none);have.push(v.toLowerCase());});
+   inp.value='';inp.focus();sync();};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();add();}else if(e.key==='Backspace'&&!inp.value){const l=[...chips.querySelectorAll('.wf-chip')].pop();if(l){l.remove();sync();}}});
+  box.querySelector('[data-wf-plus]').addEventListener('click',add);
+  chips.addEventListener('click',e=>{const x=e.target.closest('[data-wf-x]');if(!x)return;const ch=x.closest('.wf-chip');ch.classList.add('wf-out');setTimeout(()=>{ch.remove();sync();},160);});
+ });
+ if(form)form.addEventListener('submit',()=>{form.querySelectorAll('[data-wf-in]').forEach(i=>{if(i.value.trim())i.closest('[data-wf-list]').querySelector('[data-wf-plus]').click();});});
+ const t=c.querySelector('[data-wf-try]'),res=c.querySelector('[data-wf-res]');if(!t)return;let tm=null,seq=0;
+ const why={word:w=>'Blocked: the word “'+w+'”.',link:()=>'Blocked: it has a link.',phone:()=>'Blocked: it has a phone number.',contact:()=>'Blocked: it shares a social media account.'};
+ t.addEventListener('input',()=>{clearTimeout(tm);if(!t.value.trim()){res.textContent='';res.className='wf-res';return;}
+  tm=setTimeout(async()=>{const n=++seq,d=new FormData();d.set('action','wf_check');d.set('csrf',csrf);d.set('text',t.value);
+   try{const r=await fetch('index.php',{method:'POST',body:d,credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json();if(n!==seq)return;
+    res.className='wf-res '+(j.ok?'ok':'no');res.textContent=j.ok?'A pupil can send this message.':why[j.why](j.word||'');}catch(e){}},300);});
+})();
 // v209 an open chat fits the screen: its header stays in view and the newest message is at the bottom of the chat
 (()=>{const c=document.querySelector('.mz-chat');if(!c)return;const fit=()=>{if(innerWidth<900){const y=c.getBoundingClientRect().top+scrollY-84;scrollTo(0,Math.max(0,y));}else scrollTo(0,0);const l=c.querySelector('.mz-log');if(l)l.scrollTop=l.scrollHeight;};
  requestAnimationFrame(fit);addEventListener('load',()=>setTimeout(fit,60),{once:true});const l=c.querySelector('.mz-log');c.querySelectorAll('.mz-log img').forEach(i=>i.addEventListener('load',()=>{if(l)l.scrollTop=l.scrollHeight;},{once:true}));})();
 // v209 school form: the district list follows the municipality
 document.querySelectorAll('[data-muni]').forEach(m=>{const d=m.closest('form').querySelector('[data-muni-d]');if(!d)return;m.addEventListener('change',()=>{let L=[];try{L=JSON.parse(m.selectedOptions[0].dataset.d||'[]');}catch(e){}d.replaceChildren(new Option('Choose a district',''),...L.map(x=>new Option(x,x)));});});
 document.querySelectorAll('[data-muni-f]').forEach(m=>{const d=m.form.querySelector('[data-muni-fd]');m.addEventListener('change',()=>{let L=[];try{L=JSON.parse((m.selectedOptions[0].dataset.d)||'[]');}catch(e){}d.replaceChildren(new Option('All districts',''),...L.map(x=>new Option(x,x)));});});
+// v209 Verify All Readings: a tick opens only after that card's recording was played; the button counts the ticks
+(()=>{const f=document.querySelector('[data-rv-batch]');if(!f)return;const go=f.querySelector('[data-rv-go]'),n=f.querySelector('[data-rv-n]'),picks=[...document.querySelectorAll('[data-rv-pick]')];
+ const sync=()=>{const k=picks.filter(p=>p.checked).length;n.textContent=k;go.disabled=!k;};
+ picks.forEach(p=>{const card=p.closest('.rv-review');card&&card.querySelectorAll('audio,video').forEach(a=>a.addEventListener('play',()=>{p.disabled=false;card.classList.add('rv-heard');const h=card.querySelector('[data-rv-hint]');if(h)h.textContent='I listened. Include this reading in Verify selected readings';},{once:true}));p.addEventListener('change',sync);});
+ f.querySelector('[data-rv-all]').addEventListener('click',()=>{const open=picks.filter(p=>!p.disabled);if(!open.length){alert('Play the recordings first. Only readings you listened to can be ticked.');return;}open.forEach(p=>p.checked=true);sync();});
+ f.addEventListener('submit',e=>{const k=picks.filter(p=>p.checked).length;if(!k||!confirm('Verify '+k+' reading'+(k===1?'':'s')+' you listened to? The pupils will be notified.')){e.preventDefault();return;}go.disabled=true;});sync();})();
 // v209 Messages search: type a name and only the matching chats and faces stay
 (()=>{const q=document.querySelector('[data-mz-search]');if(!q)return;const box=q.closest('.mz-inbox'),none=box.querySelector('[data-mz-none]');
  q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();let n=0;box.querySelectorAll('.mz-row').forEach(r=>{const ok=!t||(r.dataset.name||r.textContent.toLowerCase()).includes(t);r.hidden=!ok;if(ok)n++;});
@@ -1010,7 +1091,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.mc-play');if(!b
  /* the XP deduction and its check box only for Rejected; the XP reward note only for Fixed */
  const parts=[...document.querySelectorAll('[data-bug-for]')],show=()=>parts.forEach(p=>{p.hidden=p.dataset.bugFor!==sel.value;});sel.addEventListener('change',show);show();
  const form=sel.form,box=form&&form.querySelector('[name=confirm_false]');
- form?.addEventListener('submit',e=>{if(sel.value!=='rejected')return;if(box&&!box.checked){e.preventDefault();box.focus();box.closest('label')?.classList.add('ck-shake');return;}if(!confirm('Reject this report? A pupil loses up to 10 XP once.'))e.preventDefault();});})();
+ form?.addEventListener('submit',e=>{if(sel.value!=='rejected')return;if(box&&!box.checked){e.preventDefault();box.focus();box.closest('label')?.classList.add('ck-shake');return;}if(!confirm('Reject this report? The reporter will be told why.'))e.preventDefault();});})();
 // v209 Claude the Guard's privacy popup: the I Agree button opens when the box is ticked. A pupil's welcome sheet comes first.
 (()=>{const box=document.querySelector('[data-pv]');if(!box)return;const t=box.querySelector('[data-pv-tick]'),b=box.querySelector('[data-pv-ok]');
  const sync=()=>{b.disabled=!t.checked;};t.addEventListener('change',sync);sync();
@@ -1067,8 +1148,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.wh-l');if(b)b.c
   d.addEventListener('close',()=>d.remove());document.body.appendChild(d);d.showModal?d.showModal():d.setAttribute('open','');};
  document.addEventListener('click',e=>{if(!e.target.closest('[data-install-open]'))return;e.preventDefault();
   const ev=window.buligInstallEvt;if(ev){ev.prompt();ev.userChoice.then(r=>{if(r&&r.outcome==='accepted')show(false);}).finally(()=>{window.buligInstallEvt=null;});return;}
-  if(ios)help('Install BULIG on this iPhone or iPad',['Open BULIG in Safari.','Tap the Share button (the square with an arrow).','Scroll down and tap “Add to Home Screen”.','Tap “Add”. BULIG is now on your home screen.']);
-  else help('Install BULIG on this device',['Open the browser menu (the ⋮ dots at the top).','Tap “Install app” or “Add to Home screen”.','Tap “Install”. BULIG is now on your home screen.']);});
+  if(ios)help('Install BULIG Quest on this iPhone or iPad',['Open BULIG Quest in Safari.','Tap the Share button (the square with an arrow).','Scroll down and tap “Add to Home Screen”.','Tap “Add”. BULIG Quest is now on your home screen.']);
+  else help('Install BULIG Quest on this device',['Open the browser menu (the ⋮ dots at the top).','Tap “Install app” or “Add to Home screen”.','Tap “Install”. BULIG Quest is now on your home screen.']);});
 })();
 /* Admin › Teachers (v183): before a section's grade changes, say that its pupils move to the new grade too */
 document.addEventListener('submit',e=>{const f=e.target.closest&&e.target.closest('.as-row');if(!f)return;const s=f.querySelector('[data-as-grade]');if(!s)return;
@@ -1127,6 +1208,153 @@ document.querySelectorAll('[data-tab-more]').forEach(b=>b.addEventListener('clic
 
 /* v204: Bigger text and Easy-read letters (Settings, My profile) */
 (function(){const sw=[...document.querySelectorAll('[data-a11y-switch]')];if(!sw.length)return;const d=document.documentElement;
- const save=()=>{const v=['big','easy'].filter(k=>d.classList.contains('a11y-'+k)).join(' ');try{localStorage.setItem('bulig-a11y',v);}catch(e){}};
+ const save=()=>{const v=['big','easy','soft','still','noconf'].filter(k=>d.classList.contains('a11y-'+k)).join(' ');try{localStorage.setItem('bulig-a11y',v);}catch(e){}};
  sw.forEach(s=>{const k=s.dataset.a11ySwitch;s.checked=d.classList.contains('a11y-'+k);s.addEventListener('change',()=>{d.classList.toggle('a11y-'+k,s.checked);sw.forEach(o=>{if(o!==s&&o.dataset.a11ySwitch===k)o.checked=s.checked;});save();});});})();
 
+/* v211 Organization: the "For" list shows only places that fit the chosen role (municipality, district or school) */
+(function(){document.querySelectorAll('[data-org-role]').forEach(function(r){var f=r.form&&r.form.querySelector('[data-org-scope]');if(!f)return;
+ function sync(){var lv=(r.selectedOptions[0]||{}).dataset||{};var first=null;[].forEach.call(f.options,function(o){var ok=o.dataset.level===lv.level;o.hidden=!ok;o.disabled=!ok;if(ok&&!first)first=o});if(f.selectedOptions[0]&&f.selectedOptions[0].disabled&&first)first.selected=true;}
+ r.addEventListener('change',sync);sync();});})();
+/* v211 Choose Your Role popup: close with the button or Escape (the role stays as it is) */
+/* v229 the role popup (Claude): opens after signing in, and from every "Switch role" link; closes with the button, the shade or Escape */
+(function(){var p=document.querySelector('[data-role-pop]');if(!p)return;var last=null;
+ function k(e){if(e.key==='Escape')close()}
+ function close(){p.hidden=true;document.removeEventListener('keydown',k);if(last)try{last.focus()}catch(e){}}
+ function open(){p.hidden=false;document.addEventListener('keydown',k);var b=p.querySelector('.role-card.on')||p.querySelector('.role-card');if(b)b.focus()}
+ p.addEventListener('click',function(e){if(e.target===p||e.target.closest('[data-role-pop-close]'))close()});
+ document.addEventListener('click',function(e){var a=e.target.closest('[data-role-open]');if(!a)return;e.preventDefault();last=a;open()});
+ if(!p.hidden)open();})();
+/* v211 Organization: type an ID or a name and choose the person (picture, name, ID, role) */
+(function(){var inp=document.querySelector('[data-org-lookup]');if(!inp)return;var box=document.getElementById('org-lk'),t=null,items=[],cur=-1,seq=0;
+ function close(){box.hidden=true;inp.setAttribute('aria-expanded','false');cur=-1}
+ function pick(i){var p=items[i];if(!p)return;inp.value=p.id;close();var n=inp.form&&inp.form.querySelector('.org-lk-chosen');if(!n){n=document.createElement('div');n.className='org-lk-chosen';box.parentNode.insertBefore(n,box)}n.textContent='';var im=document.createElement('img');im.src=p.pic;im.alt='';var s=document.createElement('span');var b=document.createElement('b');b.textContent=p.name;var sm=document.createElement('small');sm.textContent=p.id+' · '+p.what;s.appendChild(b);s.appendChild(sm);n.appendChild(im);n.appendChild(s)}
+ function draw(){box.textContent='';if(!items.length){var e=document.createElement('p');e.className='org-lk-none';e.textContent='No one found. Check the ID, or choose A new person.';box.appendChild(e)}
+  items.forEach(function(p,i){var o=document.createElement('button');o.type='button';o.className='org-lk-o'+(i===cur?' on':'');o.setAttribute('role','option');var im=document.createElement('img');im.src=p.pic;im.alt='';var s=document.createElement('span');var b=document.createElement('b');b.textContent=p.name;var sm=document.createElement('small');sm.textContent=p.id+' · '+p.what;s.appendChild(b);s.appendChild(sm);o.appendChild(im);o.appendChild(s);o.addEventListener('mousedown',function(ev){ev.preventDefault();pick(i)});box.appendChild(o)});
+  box.hidden=false;inp.setAttribute('aria-expanded','true')}
+ inp.addEventListener('input',function(){clearTimeout(t);var q=inp.value.trim();var n=inp.form&&inp.form.querySelector('.org-lk-chosen');if(n)n.remove();if(q.length<2){close();return}
+  t=setTimeout(function(){var my=++seq;fetch('?page=org_lookup&q='+encodeURIComponent(q),{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){return r.json()}).then(function(j){if(my!==seq)return;items=j||[];cur=-1;draw()}).catch(function(){})},220)});
+ inp.addEventListener('keydown',function(e){if(box.hidden)return;if(e.key==='ArrowDown'){cur=Math.min(items.length-1,cur+1);draw();e.preventDefault()}else if(e.key==='ArrowUp'){cur=Math.max(0,cur-1);draw();e.preventDefault()}else if(e.key==='Enter'&&cur>=0){pick(cur);e.preventDefault()}else if(e.key==='Escape')close()});
+ inp.addEventListener('blur',function(){setTimeout(close,150)});})();
+/* v212 Elementary / Junior High first, then the grade: a grade list with both groups gets a "School level" choice before it. */
+(function(){
+ function stage(sel){
+  if(sel.dataset.stageDone)return;var gs=sel.querySelectorAll('optgroup');if(gs.length!==2||gs[0].label!=='Elementary'||gs[1].label!=='Junior High School')return;   /* grade lists only */if(sel.querySelector('option[value="0"]'))return;
+  sel.dataset.stageDone='1';var all=Array.prototype.map.call(gs,function(g){return {label:g.label,opts:Array.prototype.slice.call(g.children)};});
+  var st=document.createElement('select');st.className='grade-stage';st.setAttribute('aria-label','School level');
+  all.forEach(function(g,i){var o=document.createElement('option');o.value=String(i);o.textContent=g.label;st.appendChild(o);});
+  var lab=document.createElement('label');lab.className='grade-stage-l';lab.appendChild(document.createTextNode('School level'));lab.appendChild(st);
+  var host=sel.closest('label')||sel;host.parentNode.insertBefore(lab,host);
+  var cur=sel.value;var pick=0;all.forEach(function(g,i){g.opts.forEach(function(o){if(o.value===cur&&o.selected)pick=i;});});
+  function fill(i,keep){var v=sel.value;sel.innerHTML='';var blank=sel.dataset.blank;if(blank!==undefined){var b=document.createElement('option');b.value='';b.textContent=blank;sel.appendChild(b);}
+   all[i].opts.forEach(function(o){sel.appendChild(o);});if(keep&&all[i].opts.some(function(o){return o.value===v;}))sel.value=v;else if(blank===undefined)sel.selectedIndex=0;else sel.value='';
+   if(!keep)sel.dispatchEvent(new Event('change',{bubbles:true}));}
+  var blankOpt=sel.querySelector(':scope > option[value=""]');if(blankOpt)sel.dataset.blank=blankOpt.textContent;
+  st.value=String(pick);fill(pick,true);st.addEventListener('change',function(){fill(+st.value,false);});
+ }
+ function run(root){(root||document).querySelectorAll('select').forEach(stage);}
+ if(document.readyState!=='loading')run();else document.addEventListener('DOMContentLoaded',function(){run();});
+ new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)run(n);});});}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+
+/* v213 Victory / Try again: after a lesson activity, 2 or 3 stars (80%) is a victory; 0 or 1 star, try again. */
+function showVx(v,nextHref){
+ document.querySelectorAll('.vx').forEach(x=>x.remove());
+ const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;};
+ const STAR='M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z';
+ const star=(on,i)=>{const ns='http://www.w3.org/2000/svg';const s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','vx-star'+(on?' on':'')+(i===1?' mid':''));s.style.setProperty('--d',(0.25+i*0.28)+'s');const p=document.createElementNS(ns,'path');p.setAttribute('d',STAR);s.append(p);return s;};
+ const win=!!v.win,ov=el('div','vx '+(win?'vx-win':'vx-lose'));ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label',win?'Victory':'Try again');
+ ov.append(el('div','vx-bg'));if(win){ov.append(el('div','vx-rays'));const cf=el('div','vx-conf');for(let i=0;i<26;i++){const c=el('i');c.style.setProperty('--x',(Math.random()*100)+'%');c.style.setProperty('--d',(Math.random()*1.2)+'s');c.style.setProperty('--r',(Math.random()*360)+'deg');c.className='c'+(i%5);cf.append(c);}ov.append(cf);}
+ const K=v.kind||'',lvlDone=!!v.level&&win&&!K,ride=win&&!K&&!lvlDone&&!!v.lesson&&!!v.next_url;   /* v216 Jeepy drives to the next lesson */
+ const card=el('div','vx-card'+(K?' vx-'+K:'')+(lvlDone?' vx-level':''));if(ride)card.classList.add('vx-ride');card.append(el('div','vx-banner',ride?'LESSON DONE!':lvlDone?(v.level.toUpperCase()+' DONE!'):K==='best'?'NEW BEST!':K==='practice'?'PRACTICE!':K==='keep'?'KEEP TRYING!':(win?'VICTORY!':'TRY AGAIN!')));
+ if(ride){const rd=el('div','jr-road');rd.setAttribute('aria-hidden','true');const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');sv.setAttribute('viewBox','0 0 400 112');sv.setAttribute('preserveAspectRatio','none');sv.setAttribute('class','rd');
+   const D='M0 70 C80 40 140 92 200 66 S320 40 400 64';[['#0e3b28','30','.15'],['#5f6570','28',''],['#ffd54a','3','']].forEach(([c,w,o],i)=>{const pa=document.createElementNS(ns,'path');pa.setAttribute('d',D);pa.setAttribute('fill','none');pa.setAttribute('stroke',c);pa.setAttribute('stroke-width',w);if(o)pa.setAttribute('stroke-opacity',o);if(i===0)pa.setAttribute('transform','translate(0 5)');if(i===1)pa.setAttribute('stroke-linecap','round');if(i===2)pa.setAttribute('stroke-dasharray','12 10');sv.append(pa);});
+   const stop=(cls,txt,lab)=>{const s=el('div','jr-stop '+cls);s.append(el('i','',txt),el('small','',lab));return s;};
+   const jp=el('img','jr-jeep');jp.src='assets/images/characters/jeepy-boy-driving.webp';jp.alt='';
+   const sm=el('div','jr-smoke');sm.append(el('b'),el('b'),el('b'));
+   rd.append(sv,stop('done','✓','Lesson '+(v.this_n||'')+' done'),sm,jp,stop('next',String(v.next_n||''),'Next: Lesson '+(v.next_n||'')));card.append(rd);
+   const mini=el('div','jr-mini');for(let i=0;i<3;i++)mini.append(star(i<v.stars,i));card.append(mini);}
+ else{const st=el('div','vx-stars');for(let i=0;i<3;i++)st.append(star(i<v.stars,i));card.append(st);}
+ const kid=(src,cls)=>{const k=el('img','vx-kid '+cls);k.src='assets/images/characters/'+src;k.alt='';return k;};
+ const fr=/^(max|mia|dracs)$/.test(v.friend||'')?v.friend:'mia';   /* v216 the friend of the activity's skill; Zion keeps the stars; Jeepy drives to the next level */
+ if(ride){}else if(lvlDone)card.append(kid('jeepy-cheer.webp?v=2','l jeepy'));else if(K==='best')card.append(kid('zion-cheer.webp?v=2','l'),kid('zion-emblem.webp?v=2','r'));else if(K==='practice')card.append(kid('zion-thumbs.webp?v=2','l'));
+ else if(win){card.append(kid('toby-cheer.webp?v=2','l'),kid(fr+'-cheer.webp?v=2','r'));}else card.append(kid('bruno-tryagain.webp?v=2','l'));
+ const nm=v.name?', '+v.name:'';
+ card.append(el('h2','',lvlDone||ride?('Beep beep'+nm+'!'):K==='best'?(v.stars+' stars now'+nm+'!'):K==='practice'?'Still 3 stars!':K==='keep'?('Your best stays '+v.best+' stars'):win?(v.stars>=3?'Perfect'+nm+'!':'Great job'+nm+'!'):'So close'+nm+'!'));
+ const p=el('p');const b=el('b','vx-pct',v.pct+'%');
+ if(ride){p.append('Jeepy is driving you to ',el('b','',v.next_title),'.');}
+ else if(lvlDone){p.append('You finished ',el('b','',v.level),'.');if(v.next_level)p.append(' Hop in, next stop: ',el('b','',v.next_level),'!');}
+ else if(K==='best'){p.append('You went from ',el('b','',v.from+' stars'),' to ',el('b','',v.stars+' stars'),'. Zion put it in your jar.');}
+ else if(K==='practice'){p.append('Great practice! Your best score stays.');}
+ else if(K==='keep'){p.append('You got ',b,' this time. Playing again never lowers your stars.');}
+ else if(win&&v.lesson){p.append('You finished this lesson and earned ',el('b','',v.lesson_stars+' of '+v.of+' stars'),'!');}
+ else if(win){p.append('You got ',b,' and earned ',el('b','',v.stars+' stars'),'.');}
+ else if(v.lesson){p.append('You finished this lesson with ',el('b','',v.lesson_stars+' of '+v.of+' stars'),'. Play again the activities with 1 or 2 stars to get more!');}
+ else{p.append('You got ',b,'. You need ',el('b','vx-need','2 stars ('+v.pass+'%)'),' to pass.');}
+ card.append(p);
+ const jar=v.jar&&v.jar.of?el('span','vx-chip jar','★ Star Jar '+v.jar.n+' / '+v.jar.of):null;
+ if(win){const ch=el('div','vx-chips');if(ride)ch.append(el('span','vx-chip ok',v.lesson_stars+' of '+v.of+' stars'));if(v.xp)ch.append(el('span','vx-chip xp','+'+v.xp+' XP'));if(K==='practice'&&v.left!=null)ch.append(el('span','vx-chip ok',v.left+' practice XP left today'));else if(!K&&!ride)ch.append(el('span','vx-chip ok',v.lesson?'Lesson complete':'Activity passed'));if(jar)ch.append(jar);card.append(ch);if(v.again&&!K&&!lvlDone)card.append(el('p','vx-sub','One more star is waiting!'));}
+ else if(K==='keep'){const ch=el('div','vx-chips');if(jar)ch.append(jar);card.append(ch);}
+ else{const bar=el('div','vx-bar');const f=el('i');f.style.width=Math.max(4,Math.min(100,v.pct))+'%';const m=el('b');m.style.left=v.pass+'%';const sm=el('small','',v.pass+'% to pass');sm.style.left=v.pass+'%';bar.append(f,m,sm);card.append(bar);}
+ const btns=el('div','vx-btns');const close=()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),250);document.removeEventListener('keydown',esc);};
+ const esc=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',esc);
+ if(ride){const a=el('a','vx-btn go','Ride to Lesson '+v.next_n+' →');a.href=v.next_url;const s2=el('button','vx-btn ghost','Stay here');s2.type='button';s2.addEventListener('click',close);btns.append(a,s2);}
+ else if(lvlDone&&v.next_url){const a=el('a','vx-btn go','Go to '+v.next_level+' →');a.href=v.next_url;const s2=el('a','vx-btn ghost','Stay here');s2.href=nextHref||'?page=lessons';btns.append(a,s2);}
+ else if(win){const a=el('a','vx-btn go','Next activity →');a.href=nextHref||'?page=lessons';btns.append(a);
+  if(v.again&&!K){const g=el('a','vx-btn gold','↻ Play again for 3 stars');g.href=v.again;btns.append(g);}
+  else{const s2=el('button','vx-btn ghost','Stay here');s2.type='button';s2.addEventListener('click',close);btns.append(s2);}}
+ else if(K==='keep'){const a=el('a','vx-btn again','↻ Try again');a.href=v.again||v.retry;const s2=el('a','vx-btn ghost','Next activity →');s2.href=nextHref||'?page=lessons';btns.append(a,s2);}
+ else{const a=el('a','vx-btn again','↻ Try again');a.href=v.retry;const s2=el('button','vx-btn ghost','Close');s2.type='button';s2.addEventListener('click',close);btns.append(a,s2);}
+ card.append(btns);ov.append(card);document.body.append(ov);
+ setTimeout(()=>{const f=btns.querySelector('.vx-btn');if(f)f.focus();},400);
+ if(win)setTimeout(()=>{try{window.buligSfx&&window.buligSfx.play('level');}catch(e){}},700);
+}
+
+/* v216 Star Jar popup: the shade, the X and "Keep going" close it, and so does Esc */
+document.addEventListener('click',e=>{const c=e.target.closest('[data-sj-close]');if(!c)return;const d=c.closest('details.sjar')||c.closest('.sj-pop')?._sj;if(d){e.preventDefault();d.open=false;}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.sjar[open]').forEach(d=>{d.open=false;});});
+/* v216 Choose the answer (Level 1 and new levels): tapping a choice checks it right away, no button needed */
+document.addEventListener('change',e=>{const r=e.target.closest('.l1-choice input[type=radio]');if(!r)return;const f=r.form;if(!f||!f.dataset.open)return;
+ document.querySelectorAll('.l1-choice').forEach(x=>x.classList.remove('ck-red'));const b=f.querySelector('#submit-answer');if(b)b.hidden=true;setTimeout(()=>f.requestSubmit(),200);});
+
+/* v216 PC: the Star Jar sits in the top bar, beside the bell, not in a corner of the page; on a phone it floats */
+(()=>{const place=()=>{const j=document.querySelector('details.sjar');if(!j)return;const bell=document.querySelector('.jy-links>a')||document.querySelector('.notif-bell.notif-top');   /* beside My reading board on the road map, else beside the bell */
+ if(innerWidth>=900&&bell&&bell.offsetParent){if(j.nextElementSibling!==bell){bell.before(j);}j.classList.add('sj-top');}
+ else if(j.classList.contains('sj-top')){j.classList.remove('sj-top');document.body.append(j);}};
+ /* the top bar is see-through glass, so its popup is shown from the page itself, over everything */
+ const j0=document.querySelector('details.sjar');if(j0){const pop=j0.querySelector('.sj-pop');if(pop){pop._sj=j0;j0.addEventListener('toggle',()=>{if(j0.open&&j0.classList.contains('sj-top'))document.body.append(pop);else if(!j0.open&&pop.parentNode!==j0)j0.append(pop);});}}
+ place();addEventListener('load',place);addEventListener('resize',place);})();
+
+/* v216 answering hours: Roxanne's "not yet" sheet can be closed to just look at the lesson */
+document.addEventListener('click',e=>{if(e.target.closest('[data-qx-ov-close]')){const o=document.querySelector('[data-qx-ov]');if(o)o.remove();}});
+
+/* v216 Read aloud: a speaker beside the headings of the pupil's cards. Tap it to hear the heading and its sentence. */
+(function(){if(!document.querySelector('.pupil-tabbar:not(.staff-tabbar)')||!('speechSynthesis' in window))return;
+ const sel='main .qx-card h2, main .goal-card h2, main .nx-card h2, main .rs-chp .rs-chh b, main .next-adventure h1, main .jy-head h2';
+ const say=t=>{try{const s=window.speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;const v=s.getVoices().find(x=>/^en(-|_)(US|PH|GB)/i.test(x.lang));if(v)u.voice=v;s.speak(u);}catch(e){}};
+ document.querySelectorAll(sel).forEach(h=>{if(h.querySelector('.ra-spk'))return;const card=h.closest('.card,section')||h.parentElement;
+  const b=document.createElement('button');b.type='button';b.className='ra-spk';b.setAttribute('aria-label','Read this aloud');b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const p=card.querySelector('p:not(.qx-chips),small');say((h.textContent+'. '+(p?p.textContent:'')).replace(/\s+/g,' ').trim());});h.append(b);});})();
+/* v216 Phone: the floating friends step aside while the pupil scrolls, and come back when the page stops */
+(function(){let t=0;addEventListener('scroll',()=>{if(innerWidth>600)return;document.documentElement.classList.add('is-scrolling');clearTimeout(t);t=setTimeout(()=>document.documentElement.classList.remove('is-scrolling'),700);},{passive:true});})();
+
+/* v216 Teacher Home: the parts below the green panel become tabs, so Home stays short. Only parts that are on the page get a tab. */
+(function(){const hero=document.querySelector('main .th-hero');if(!hero)return;
+ const parts=[['Today','main .ah-bento'],['May need you','main #qx-help'],['Readers','main .rs-cols'],['Waiting to upload','main #rs-offline']].map(([l,s])=>[l,document.querySelector(s)]).filter(x=>x[1]&&x[1].textContent.trim()!=='');
+ if(parts.length<2)return;let key='today';try{key=sessionStorage.getItem('bulig-th-tab')||'today';}catch(e){}
+ const nav=document.createElement('nav');nav.className='pupil-tabs th-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Home');
+ const show=k=>{parts.forEach(([l,el],i)=>{const on=l.toLowerCase()===k;el.hidden=!on;nav.children[i].classList.toggle('on',on);nav.children[i].setAttribute('aria-selected',on?'true':'false');});try{sessionStorage.setItem('bulig-th-tab',k);}catch(e){}};
+ parts.forEach(([l,el],i)=>{const b=document.createElement('button');b.type='button';b.className='pt-tab';b.setAttribute('role','tab');b.textContent=l;const n=el.querySelectorAll('.ah-li.hot,.qx-hrow,.rs-row').length;if(n&&l!=='Today'){const c=document.createElement('b');c.textContent=n;b.append(c);}b.addEventListener('click',()=>show(l.toLowerCase()));nav.append(b);});
+ hero.after(nav);if(!parts.some(([l])=>l.toLowerCase()===key))key=parts[0][0].toLowerCase();show(key);})();
+
+/* v230 Verify readings: a quick reason chip fills the note (the teacher can still change it) */
+document.addEventListener('click',e=>{const c=e.target.closest('[data-rv-reason]');if(!c)return;const t=c.closest('form').querySelector('textarea[name=reason]');if(t){t.value=c.dataset.rvReason;t.focus();}});
+
+/* v230 Class heatmap: an orange or red box opens "Send practice words" for that pupil and lesson */
+(()=>{const pop=document.querySelector('[data-tp-pop]');if(!pop)return;const $=s=>pop.querySelector(s);let last=null;
+ const close=()=>{pop.hidden=true;if(last)last.focus();};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-tp]');if(b){let d;try{d=JSON.parse(b.dataset.tp);}catch(x){return;}last=b;
+   $('[data-tp-title]').textContent='Send practice words to '+d.n.split(' ')[0];$('[data-tp-sub]').innerHTML='';const s=document.createElement('span');s.innerHTML='<b>Max the Listener:</b> ';$('[data-tp-sub]').append(s,document.createTextNode(d.n+' got '+d.v+'% on '+d.t+'. '+(d.w.length?'Here are the words to practise. You can change them.':'Type the words to practise.')));
+   $('[data-tp-pupil]').value=d.p;$('[data-tp-lesson]').value=d.l;$('[data-tp-words]').value=d.w.join(', ');$('[data-tp-q]').href=d.q;$('[data-tp-send]').textContent='Send to '+d.n.split(' ')[0];
+   pop.hidden=false;$('[data-tp-words]').focus();return;}
+  if(!pop.hidden&&(e.target===pop||e.target.closest('[data-tp-close]')))close();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close();});})();

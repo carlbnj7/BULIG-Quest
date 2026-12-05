@@ -1,0 +1,31 @@
+BULIG Quest Polo - flat print files (full sublimation)
+
+Files (size L master, real size):
+  BULIG-Polo-Front-L.pdf / -150dpi.png    64.6 x 80.7 cm   front body (one piece; cut the placket opening in the middle)
+  BULIG-Polo-Back-L.pdf  / -150dpi.png    64.6 x 80.7 cm   back body
+  BULIG-Polo-Sleeve-L                     48.0 x 30.0 cm   sleeve - print 2 (left and right are the same)
+  BULIG-Polo-Collar-L                     48.0 x  9.0 cm   collar (fall) - print 2 (outer + under collar). Outer edge = bottom (diamond trim side)
+  BULIG-Polo-Collar-Stand-L               48.0 x  4.0 cm   collar stand / neck band - print 2
+  BULIG-Polo-Cuff-L                       42.0 x  8.0 cm   sleeve cuff - print 2. Fold along the middle; the gold and white lines sit at the fold (the cuff edge)
+  BULIG-Polo-Placket-L                     4.5 x 21.0 cm   button placket - print 2 (top + under)
+
+How to use:
+- Each file is larger than the cut piece. Lay your own size L pattern on it and cut. The background and
+  borders extend past the cut lines, so there are no white edges.
+- Top of the file = shoulder. Bottom = hem. The woven border sits just above the hem.
+- Front: the green woven panel is on the wearer's LEFT side of the chest (right side when you look at the print).
+  The BULIG Quest logo is on the wearer's right chest.
+- Sleeve: the green band goes at the bottom, just above the knitted cuff.
+- Other sizes: scale the file for the size, or keep the logos the same size and only extend the background.
+- Collar and cuffs: if your shop uses KNITTED collars/cuffs instead, order deep green rib with yellow and white tipping
+  and skip the collar, stand and cuff files. If you sublimate them, use the files above.
+- Fabric: white or ivory polyester (drifit / honeycomb / cool-max). Please print a test piece first to check colors.
+
+Colors (HEX / approx. CMYK):
+  Ivory       #F7F1DF   C2 M4 Y14 K0
+  Deep green  #063F17   C90 M40 Y100 K50
+  Forest      #0A6324   C88 M30 Y100 K22
+  Sun yellow  #F6C02C   C2 M26 Y90 K0
+  Amber       #EE8A1D   C2 M55 Y95 K0
+  Quest blue  #2F80E6   C78 M45 Y0 K0
+  Red         #D7262B   C8 M98 Y92 K1

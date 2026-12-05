@@ -33,7 +33,7 @@ function login_pupil_headline():string{return ['m'=>'Ready to read <br>today?','
 /** Pupil or teacher, with pictures. */
 function login_role_cards(string $role):string{
  $card=fn($r,$a,$b,$t,$s)=>'<a class="lgn-role'.($role===$r?' active':'').'" href="?page=login&amp;role='.$r.'"'.($role===$r?' aria-current="page"':'').'><span class="lgn-role-pics" aria-hidden="true"><img src="'.e($a).'" alt=""><img src="'.e($b).'" alt=""></span><span class="lgn-role-t"><b>'.$t.'</b><small>'.$s.'</small></span></a>';
- return '<nav class="lgn-roles" aria-label="Who is signing in?">'.$card('pupil',char_src('boy','hello'),char_src('girl','hello'),'I am a pupil','I learn with BULIG').$card('teacher',char_src('teacher-female','hello'),char_src('teacher-male','hello'),'I am a teacher','I guide my class').'</nav>';
+ return '<nav class="lgn-roles" aria-label="Who is signing in?">'.$card('pupil',char_src('boy','hello'),char_src('girl','hello'),'I am a pupil','I learn with BULIG Quest').$card('teacher',char_src('teacher-female','hello'),char_src('teacher-male','hello'),'I am a teacher','I guide my class').'</nav>';
 }
 /** Phones with a camera only: login.js shows it. */
 function login_scan_block(string $role='pupil'):string{
@@ -47,10 +47,10 @@ function login_eye_button():string{
 function login_forgot_link():string{return '<button type="button" class="lgn-forgot-link lgn-under-pw" data-lgn-forgot>'.icon('key').'Forgot your password?</button>';}
 /** The sheet that "Forgot your password?" opens (v172: no Credits link on the sign-in page; Credits is in Settings › About). */
 function login_foot(string $role):string{
- $pupil=$role==='pupil';$pv='<p class="pv-login">'.icon('shield').'<span>By signing in, you agree to the <a href="?page=privacy">BULIG Privacy Notice</a> (RA 10173).</span></p>';
+ $pupil=$role==='pupil';$pv='<p class="pv-login">'.icon('shield').'<span>By signing in, you agree to the <a href="?page=privacy">BULIG Quest Privacy Notice</a> (RA 10173).</span></p>';
  if($role==='any')return $pv
-  .'<dialog class="lgn-sheet" data-lgn-sheet aria-labelledby="lgn-sheet-t"><form method="dialog"><span class="lgn-grab" aria-hidden="true"></span><div class="lgn-sheet-hd"><img src="'.e(char_src('teacher-female','hello')).'" alt=""><div><h3 id="lgn-sheet-t">Forgot your password?</h3><p>That’s okay! Someone can help.</p></div></div><ol class="lgn-steps"><li><b>1</b><span>Pupils: tell your teacher. Your teacher prints a new Reading Pass with a new password.</span></li><li><b>2</b><span>Teachers: tell your BULIG administrator. They make a new password for you.</span></li><li><b>3</b><span>Sign in with your ID and the new password.</span></li></ol><button class="btn primary full lgn-ok">Okay!</button></form></dialog>';
- $steps=$pupil?['Tell your teacher.','Your teacher prints a new Reading Pass with a new password.','Scan the pass with a phone, or type your Pupil ID and the new password.']:['Tell your BULIG administrator.','The administrator makes a new password for you.','Sign in, then change it in My profile.'];
+  .'<dialog class="lgn-sheet" data-lgn-sheet aria-labelledby="lgn-sheet-t"><form method="dialog"><span class="lgn-grab" aria-hidden="true"></span><div class="lgn-sheet-hd"><img src="'.e(char_src('teacher-female','hello')).'" alt=""><div><h3 id="lgn-sheet-t">Forgot your password?</h3><p>That’s okay! Someone can help.</p></div></div><ol class="lgn-steps"><li><b>1</b><span>Pupils: tell your teacher. Your teacher prints a new Reading Pass with a new password.</span></li><li><b>2</b><span>Teachers: tell your BULIG Quest administrator. They make a new password for you.</span></li><li><b>3</b><span>Sign in with your ID and the new password.</span></li></ol><button class="btn primary full lgn-ok">Okay!</button></form></dialog>';
+ $steps=$pupil?['Tell your teacher.','Your teacher prints a new Reading Pass with a new password.','Scan the pass with a phone, or type your Pupil ID and the new password.']:['Tell your BULIG Quest administrator.','The administrator makes a new password for you.','Sign in, then change it in My profile.'];
  $li='';foreach($steps as $i=>$t)$li.='<li><b>'.($i+1).'</b><span>'.e($t).'</span></li>';
  return $pv
   .'<dialog class="lgn-sheet" data-lgn-sheet aria-labelledby="lgn-sheet-t"><form method="dialog"><span class="lgn-grab" aria-hidden="true"></span><div class="lgn-sheet-hd"><img src="'.e(char_src($pupil?'teacher-female':'admin-female','hello')).'" alt=""><div><h3 id="lgn-sheet-t">Forgot your password?</h3><p>'.($pupil?'That’s okay! Your teacher can help.':'That’s okay! Your administrator can help.').'</p></div></div><ol class="lgn-steps">'.$li.'</ol><button class="btn primary full lgn-ok">Okay!</button></form></dialog>';
@@ -80,8 +80,8 @@ function login_fail_popup(?array $f,string $role):string{
 function key_peek(string $key):void{
  $p=card_user_any($key);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
  if(!$p){echo json_encode(['ok'=>false]);exit;}
- /* A teacher who already made their own password: the pass only fills in the Teacher ID. */
- if($p['role']==='teacher'){echo json_encode(['ok'=>true,'role'=>'teacher','first'=>explode(' ',trim((string)$p['name']))[0],'img'=>$p['avatar_path']?:teacher_char((int)$p['id'])]+(card_has_starter((int)$p['id'])?[]:['fill'=>$p['public_id']]));exit;}
+ /* v211 every QR code signs in (teachers and administrators too), even after the password is changed */
+ if($p['role']!=='pupil'){echo json_encode(['ok'=>true,'role'=>$p['role'],'first'=>explode(' ',trim((string)$p['name']))[0],'img'=>function_exists('staff_pic')?staff_pic((int)$p['id'],$p['role']==='teacher'?'teacher':'admin'):($p['avatar_path']?:teacher_char((int)$p['id']))]);exit;}
  $sex=(string)(val('SELECT sex FROM pupil_details WHERE pupil_id=?',[$p['id']])?:'');
  echo json_encode(['ok'=>true,'role'=>'pupil','first'=>explode(' ',trim((string)$p['name']))[0],'img'=>$p['avatar_path']?:char_src($sex==='female'?'girl':'boy','hello')]);exit;
 }

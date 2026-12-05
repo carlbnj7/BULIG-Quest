@@ -3,7 +3,7 @@
    - A pupil chats only with their own teachers (teacher_pupils); a teacher only with their own pupils.
    - Text, one photo or one voice message per message (the same as Messages: app/messages.php media_*).
    - A teacher can send the same message to the whole class or one section: each pupil gets it in their own chat.
-   - The administrator can read every chat (read only), to keep children safe.
+   - v211 Private like Messenger: only the teacher and the pupil of a chat can read it. Administrators cannot open it.
    - The other person gets a bell notification; the menu shows how many messages are new. */
 
 const CHAT_MAX=1000;
@@ -54,7 +54,7 @@ function chat_face(string $href,string $pic,string $name,bool $on=false):string{
 function chat_view(array $u):void{
  if(!chat_ready()){echo '<section class="card"><h1>Chat is being set up</h1><p>Please tell your school administrator to import database/migrations/039_teacher_chat.sql.</p></section>';return;}
  $role=$u['role'];$uid=(int)$u['id'];chat_touch($u);
- if($role==='admin'){chat_admin_view($u);return;}
+ if($role==='admin'){$_GET['tab']='school';messages_view($u);return;}   // v211 administrators never see class chats: their own Sent messages
  $with=(int)($_GET['with']??0);$teacher=$role==='teacher';
  $sql='SELECT u.id,u.name,u.public_id,u.avatar_path,u.role,c.id chat,c.last_at,(SELECT COUNT(*) FROM chat_messages m WHERE m.chat_id=c.id AND m.read_at IS NULL AND (m.author_id IS NULL OR m.author_id<>?)) nr,(SELECT CONCAT(IF(m.author_id=?,\'You: \',\'\'),IF(m.media_kind=\'photo\',\'Photo\',IF(m.media_kind=\'voice\',\'Voice message\',m.body))) FROM chat_messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) lastb FROM teacher_pupils t ';
  $people=$teacher?rows($sql.'JOIN users u ON u.id=t.pupil_id AND u.active=1 LEFT JOIN chats c ON c.teacher_id=t.teacher_id AND c.pupil_id=u.id WHERE t.teacher_id=? ORDER BY c.last_at IS NULL,c.last_at DESC,u.name',[$uid,$uid,$uid])
@@ -74,7 +74,7 @@ function chat_view(array $u):void{
   if($has||!$teacher)$rows.=$r;else $more.=$r;}
  echo $rows.chat_school_row($u,$school);
  if($more!=='')echo '<p class="mz-sec">MY PUPILS</p>'.$more;
- if(!$people)echo '<p class="mz-empty">'.($teacher?'Add pupils to your class first.':'You do not have a teacher in BULIG yet.').'</p>';
+ if(!$people)echo '<p class="mz-empty">'.($teacher?'Add pupils to your class first.':'You do not have a teacher in BULIG Quest yet.').'</p>';
  echo '<p class="mz-empty" data-mz-none hidden>No one with that name.</p></nav></aside><section class="mz-pane card" aria-label="Chat">';
  if($class)echo chat_class_form($u);
  elseif($sel)echo chat_box($u,$sel);
@@ -108,7 +108,7 @@ function chat_box(array $u,array $o):string{
  $m=function_exists('media_ready')&&media_ready();
  $h.='<form method="post" class="mc-send mz-send">'.csrf_field().'<input type="hidden" name="action" value="chat_send"><input type="hidden" name="with" value="'.(int)$o['id'].'">'
   .($m?'<div class="mc-chip" data-mc-chip hidden><img alt="" data-mc-thumb><small data-mc-what>1 photo ready to send</small><button type="button" class="mc-ic" data-mc-clear aria-label="Remove">'.icon('close').'</button></div><button type="button" class="mc-ic" data-mc-photo aria-label="Send a photo">'.icon('image').'</button><input type="file" accept="image/*" data-mc-file hidden><button type="button" class="mc-ic" data-mc-mic aria-label="Record a voice message">'.icon('mic').'</button><div class="mc-rec" data-mc-rec hidden><span class="mc-dot"></span><b data-mc-time>0:00</b><span class="mc-recl">Recording…</span><button type="button" class="mc-ic" data-mc-cancel aria-label="Cancel recording">'.icon('trash').'</button></div>':'')
-  .'<label class="sr-only" for="mc-body">Write a message</label><textarea id="mc-body" name="body" rows="1" maxlength="'.CHAT_MAX.'" required placeholder="Message…"></textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';
+  .'<label class="sr-only" for="mc-body">Write a message</label><textarea id="mc-body" name="body" rows="1" maxlength="'.CHAT_MAX.'" required placeholder="Message…">'.e(word_filter_draft()).'</textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';
  return $h.'</div>';
 }
 
@@ -134,7 +134,7 @@ function chat_school_box(array $u):string{
  if($msgs&&function_exists('replies_ready')&&replies_ready()){$m=function_exists('media_ready')&&media_ready();
   $h.='<form method="post" class="mc-send mz-send">'.csrf_field().'<input type="hidden" name="action" value="message_reply"><input type="hidden" name="message_id" value="'.(int)$msgs[0]['id'].'">'
    .($m?'<div class="mc-chip" data-mc-chip hidden><img alt="" data-mc-thumb><small data-mc-what>1 photo ready to send</small><button type="button" class="mc-ic" data-mc-clear aria-label="Remove">'.icon('close').'</button></div><button type="button" class="mc-ic" data-mc-photo aria-label="Send a photo">'.icon('image').'</button><input type="file" accept="image/*" data-mc-file hidden><button type="button" class="mc-ic" data-mc-mic aria-label="Record a voice message">'.icon('mic').'</button><div class="mc-rec" data-mc-rec hidden><span class="mc-dot"></span><b data-mc-time>0:00</b><span class="mc-recl">Recording…</span><button type="button" class="mc-ic" data-mc-cancel aria-label="Cancel recording">'.icon('trash').'</button></div>':'')
-   .'<label class="sr-only" for="mc-body">Write a reply</label><textarea id="mc-body" name="body" rows="1" maxlength="2000" required placeholder="Message…"></textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';}
+   .'<label class="sr-only" for="mc-body">Write a reply</label><textarea id="mc-body" name="body" rows="1" maxlength="2000" required placeholder="Message…">'.e(word_filter_draft()).'</textarea><button class="mc-go" aria-label="Send">'.icon('arrow').'</button><p class="mc-err" role="status" data-mc-err></p></form>';}
  elseif(!$msgs)$h.='<p class="mz-ro">'.icon('info').'You can reply after your school sends you a message.</p>';
  return $h.'</div>';
 }
@@ -151,6 +151,7 @@ function chat_class_form(array $u):string{
 function chat_action(string $action):never{
  $u=current_user();if(!$u||!in_array($u['role'],['teacher','pupil'],true))fail('Please sign in again.',403);if(!chat_ready())fail('Chat is not set up yet. Please tell your school administrator.');
  $uid=(int)$u['id'];$body=trim(str_replace(["\r\n","\r"],"\n",(string)($_POST['body']??'')));$ajax=!empty($_POST['ajax']);
+ word_filter_check($u,$body,'chat');   // panel revision: kind words only, no links or phone numbers from pupils
  if(mb_strlen($body)>CHAT_MAX)fail('Please keep a message under '.number_format(CHAT_MAX).' characters.');
  if((int)val('SELECT COUNT(*) FROM chat_messages WHERE author_id=? AND created_at>=NOW()-INTERVAL 1 HOUR',[$uid])>=($u['role']==='teacher'?300:40))fail('You sent many messages in the last hour. Please wait a little.');
  if($action==='chat_class'){if($u['role']!=='teacher')fail('Only teachers can message the class.',403);if($body==='')fail('Write a message first.');
@@ -178,10 +179,10 @@ function chat_action(string $action):never{
  go('?page=messages&tab=chat&with='.$with.'#msg-end');
 }
 
-/** A photo or voice message in a chat: the teacher and the pupil of that chat, and the administrator. */
+/** A photo or voice message in a chat: only the teacher and the pupil of that chat. */
 function chat_media(?array $u):never{
  if(!$u||!chat_ready())fail('Not found.',404);$r=one('SELECT m.*,c.teacher_id,c.pupil_id FROM chat_messages m JOIN chats c ON c.id=m.chat_id WHERE m.id=?',[(int)($_GET['id']??0)]);
- if(!$r||empty($r['media_path'])||!in_array((int)$u['id'],[(int)$r['teacher_id'],(int)$r['pupil_id']],true)&&$u['role']!=='admin')fail('Not found.',404);
+ if(!$r||empty($r['media_path'])||!in_array((int)$u['id'],[(int)$r['teacher_id'],(int)$r['pupil_id']],true))fail('Not found.',404);   // v211 only the two people in the chat
  $root=realpath(media_dir());$f=realpath(media_dir().'/'.$r['media_path']);if(!$root||!$f||!str_starts_with($f,$root.DIRECTORY_SEPARATOR)||!is_file($f))fail('This file was deleted after '.MEDIA_KEEP_DAYS.' days.',404);
  $type=['jpg'=>'image/jpeg','webm'=>'audio/webm','ogg'=>'audio/ogg','m4a'=>'audio/mp4','mp3'=>'audio/mpeg'][strtolower(pathinfo($f,PATHINFO_EXTENSION))]??'application/octet-stream';
  header('Content-Type: '.$type);header('Content-Length: '.filesize($f));header('Cache-Control: private, max-age=86400');header('X-Content-Type-Options: nosniff');readfile($f);exit;

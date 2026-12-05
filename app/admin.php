@@ -31,9 +31,48 @@ function admin_announcements(bool $activeOnly=false):array{
  if($activeOnly)$list=array_values(array_filter($list,fn($a)=>($a['until']??'')===''||$a['until']>=date('Y-m-d')));
  return $list;
 }
-/** Banner shown to teachers on their Overview. */
+/** v213 Where a post belongs: the poster's own area (Division, municipality, district or school). Old posts are for the whole division. */
+function ann_area(?array $u):array{
+ $r=(string)($u['active_role']??'');$lv=(defined('ROLES')&&isset(ROLES[$r]))?ROLES[$r][3]:'system';$id=(int)($u['scope_id']??0);
+ if($lv==='system'||!$id||!function_exists('rbac_scope_name'))return ['level'=>'system','id'=>0,'name'=>'Whole division'];
+ return ['level'=>$lv,'id'=>$id,'name'=>rbac_scope_name($r,$id)];
+}
+/** The areas a person belongs to, from their school or role up to the municipality ("district:3"). null = sees every post. */
+function ann_chain(?array $u):?array{
+ if(!$u||!function_exists('rbac_ready')||!rbac_ready())return null;
+ $r=(string)($u['active_role']??'');$lv=isset(ROLES[$r])?ROLES[$r][3]:'school';
+ if(($u['role']??'')==='admin'&&$lv==='system')return null;
+ $c=[];$sid=0;$did=0;$mid=0;
+ if(($u['role']??'')==='admin'&&$lv==='municipality')$mid=(int)$u['scope_id'];
+ elseif(($u['role']??'')==='admin'&&$lv==='district')$did=(int)$u['scope_id'];
+ else $sid=($u['role']??'')==='admin'?(int)$u['scope_id']:(function_exists('user_school_id')?user_school_id((int)$u['id']):0);
+ if($sid){$c[]='school:'.$sid;$did=(int)(val('SELECT district_id FROM schools WHERE id=?',[$sid])?:0);}
+ if($did){$c[]='district:'.$did;$mid=(int)(val('SELECT municipality_id FROM districts WHERE id=?',[$did])?:0);}
+ if($mid)$c[]='municipality:'.$mid;
+ return $c;
+}
+/** The posts this person sees: Division posts, and posts of their municipality, district and school. */
+function announcements_for(?array $u,bool $activeOnly=true):array{
+ $l=admin_announcements($activeOnly);$c=ann_chain($u);if($c===null)return $l;
+ return array_values(array_filter($l,fn($a)=>($a['area']['level']??'system')==='system'||in_array(($a['area']['level']??'').':'.(int)($a['area']['id']??0),$c,true)));
+}
+/** The posts this person may remove: the Division Admin any, others only their own area's. */
+function ann_mine(array $a,?array $u):bool{$m=ann_area($u);if($m['level']==='system')return true;return ($a['area']['level']??'system')===$m['level']&&(int)($a['area']['id']??0)===$m['id'];}
+/** v212 The bulletin board: each announcement is a note pinned on a cork board (teachers' Overview, the admin home, Settings). */
+function announcements_board(array $list,string $edit=''):string{
+ /* v212b small at first: a bar with the newest note; tap it to open the whole board */
+ $n=count($list);$first=$list?(string)(array_values($list)[0]['title']??''):'';
+ $h='<details class="bb" aria-label="Bulletin board"><summary class="bb-head"><span class="bb-ic">'.icon('mega').'</span><span class="bb-sum"><b>Bulletin Board</b><small>'.($n?$n.' '.($n===1?'announcement':'announcements').' · '.e(mb_strimwidth($first,0,60,'…')):'No announcements right now').'</small></span><span class="bb-peekpins" aria-hidden="true">'.str_repeat('<i></i>',min(3,max(1,$n))).'</span><span class="bb-open">Open</span><span class="bb-close">Close</span></summary>'
+  .($edit!==''?'<div class="bb-tools"><a class="bb-edit" href="'.e($edit).'">'.icon('edit').'Post or edit</a></div>':'').'<div class="bb-cork">';
+ if(!$list)$h.='<p class="bb-empty">No announcements right now.</p>';
+ foreach(array_values($list) as $i=>$a){$at=(string)($a['at']??'');
+  $h.='<article class="bb-note c'.($i%4).'"><span class="bb-pin" aria-hidden="true"></span><h3>'.e($a['title']).'</h3>'.(($a['message']??'')!==''?'<p>'.nl2br(e($a['message'])).'</p>':'')
+   .'<footer>'.(($a['by']??'')!==''?'<span>'.e($a['by']).(($a['area']['level']??'system')!=='system'&&($a['area']['name']??'')!==''?' · '.e($a['area']['name']):'').'</span>':'').($at!==''?'<time>'.e(date('M j, Y',strtotime($at))).'</time>':'').(($a['until']??'')!==''?'<small>Until '.e(date('M j',strtotime($a['until']))).'</small>':'').'</footer></article>';}
+ return $h.'</div></details>';
+}
+/** The bulletin board on the teachers' Overview (only when there is an announcement). */
 function teacher_announcements():void{
- foreach(admin_announcements(true) as $a)echo '<div class="ws-ann ws-ann-teacher" role="status">'.icon('mega').'<div><b>'.e($a['title']).'</b>'.($a['message']!==''?'<span>'.e($a['message']).'</span>':'').'</div></div>';
+ $l=announcements_for(current_user());if($l)echo announcements_board($l);
 }
 
 /* ---------------------------------------------------------------- Overview */
@@ -48,7 +87,7 @@ function admin_teachers_view(array $u):void{
  admin_heading('TEACHERS','Your teaching team.','Add teachers, print their Teacher Pass, give a new starter password, and move pupils when a teacher transfers.','<a class="btn secondary" href="?page=teacher_cards">'.icon('key').'Teacher Passes</a>');
  echo teachers_tabs('list');
  echo school_filter_bar('accounts');
- echo '<form class="ws-filters" method="get"><input type="hidden" name="page" value="accounts"><input name="q" value="'.e($q).'" placeholder="Search name or ID"><select name="grade"><option value="0">All grades</option>';for($g=1;$g<=6;$g++)echo '<option value="'.$g.'" '.($grade===$g?'selected':'').'>Grade '.$g.'</option>';
+ echo '<form class="ws-filters" method="get"><input type="hidden" name="page" value="accounts"><input name="q" value="'.e($q).'" placeholder="Search name or ID"><select name="grade">'.grade_options((int)$grade,null,'All grades');
  echo '</select><select name="status">';foreach(['all'=>'All statuses','active'=>'Active','idle'=>'Inactive 14+ days','off'=>'Turned off'] as $k=>$v)echo '<option value="'.$k.'" '.($status===$k?'selected':'').'>'.$v.'</option>';echo '</select><button class="btn secondary">Filter</button>';
  $shown=array_values(array_filter($list,function($t)use($q,$status,$grade,$logins,$secs){
   if($q!==''&&stripos($t['name'].' '.$t['public_id'],$q)===false)return false;
@@ -97,7 +136,7 @@ function admin_same_school(array $a,array $b):bool{$x=(int)($a['school_id']??0);
 /** Admin › Teachers (v183): change the grade and name of a teacher's sections, add a section, remove an empty one.
     A grade change also moves the section's pupils to that grade (their grade-specific lessons follow). */
 function admin_section_editor(array $t,array $sl):string{
- $opt=fn($g)=>implode('',array_map(fn($i)=>'<option value="'.$i.'"'.($i===$g?' selected':'').'>Grade '.$i.'</option>',range(1,6)));$tid=(int)$t['id'];
+ $tid=(int)$t['id'];$tg=teacher_grades($tid);$opt=fn($g)=>grade_options((int)$g,$tg);
  $h='<details class="ws-more as-sec"><summary>'.icon('edit').'Edit grade &amp; sections</summary><div class="as-box">';
  if(!$sl)$h.='<p class="muted as-none">'.e($t['name']).' has no section yet.</p>';
  foreach($sl as $s){$n=(int)($s['n']??0);$sid=(int)$s['id'];
@@ -168,9 +207,9 @@ function admin_reports_view():void{
  [$period,$start,$plabel]=admin_period();$grade=(int)($_GET['grade']??0);$section=(int)($_GET['section']??0);$rows=admin_report_rows($start,$grade,$section);
  $qs='period='.$period.'&amp;grade='.$grade.'&amp;section='.$section;
  echo '';admin_heading('SCHOOL REPORTS',school_filter_id()?'See '.admin_setting('school_code','the school').' at a glance.':'See the whole school at a glance.','Progress by grade and section · '.$plabel.' · ready to print for the principal or the division.','<a class="btn secondary" href="?page=report_csv&amp;'.$qs.'">'.icon('download').'Download Excel (CSV)</a><button type="button" class="btn primary" data-print>'.icon('book').'Print / Save as PDF</button>');
- $school=admin_setting('school_name','');echo '<div class="ws-print-head"><strong>'.e($school?:'BULIG reading program').'</strong><span>'.e(trim(admin_setting('school_district','').' · School year '.admin_school_year(),' ·')).' · '.e($plabel).' · Printed '.date('M j, Y').'</span></div>';
- echo school_filter_bar('reports');echo '<form class="ws-filters" method="get"><input type="hidden" name="page" value="reports"><select name="period">';foreach(['month'=>'This month','quarter'=>'Last 3 months','year'=>'This school year','all'=>'All time'] as $k=>$v)echo '<option value="'.$k.'" '.($period===$k?'selected':'').'>'.$v.'</option>';
- echo '</select><select name="grade"><option value="0">All grades</option>';for($g=1;$g<=6;$g++)echo '<option value="'.$g.'" '.($grade===$g?'selected':'').'>Grade '.$g.'</option>';echo '</select><select name="section"><option value="0">All sections</option>';
+ $school=admin_setting('school_name','');echo '<div class="ws-print-head"><strong>'.e($school?:'BULIG Quest reading program').'</strong><span>'.e(trim(admin_setting('school_district','').' · School year '.admin_school_year(),' ·')).' · '.e($plabel).' · Printed '.date('M j, Y').'</span></div>';
+ echo school_filter_bar('reports');echo '<form class="ws-filters" method="get"><input type="hidden" name="page" value="reports"><select name="period" aria-label="Period">';foreach(['month'=>'This month','quarter'=>'Last 3 months','year'=>'This school year','all'=>'All time'] as $k=>$v)echo '<option value="'.$k.'" '.($period===$k?'selected':'').'>'.$v.'</option>';
+ echo '</select><select name="grade" aria-label="Grade">'.grade_options((int)$grade,null,'All grades');echo '</select><select name="section" aria-label="Section"><option value="0">All sections</option>';
  foreach(rows('SELECT s.* FROM sections s WHERE 1'.admin_live_sections_sql().($grade?' AND s.grade_level='.$grade:'').' ORDER BY s.grade_level,s.name') as $s)echo '<option value="'.$s['id'].'" '.($section===(int)$s['id']?'selected':'').'>Grade '.$s['grade_level'].' · '.e($s['name']).'</option>';
  echo '</select><button class="btn secondary">Show</button></form>';
  $pupils=array_sum(array_column($rows,'pupils'));$avgs=array_filter(array_column($rows,'avg'),fn($v)=>$v!==null&&$v!==false);
@@ -192,11 +231,11 @@ function admin_report_csv():never{
 function admin_log_labels():array{
  return ['login'=>['ok','Signed in'],'saved_login'=>['ok','Saved sign-in on a device'],'login_failed'=>['bad','Wrong password'],'login_locked'=>['bad','Sign-in locked'],'admin_pin_failed'=>['bad','Wrong admin PIN'],'admin_pin_created'=>['warn','Created admin PIN'],'admin_pin_changed'=>['warn','Changed admin PIN'],
   'create_pupil'=>['ok','Added pupil'],'create_teacher'=>['ok','Added teacher'],'update_account'=>['warn','Changed account'],'import_pupils'=>['ok','Imported pupils'],'admin_reset_password'=>['warn','Reset password'],'admin_toggle_teacher'=>['warn','Turned account on/off'],'admin_rename_teacher'=>['warn','Renamed teacher'],'admin_move_pupils'=>['warn','Moved pupils'],
-  'save_section'=>['ok','Saved section'],'edit_activity'=>['warn','Edited activity'],'admin_toggle_activity'=>['warn','Showed/hid activity'],'upload_media'=>['ok','Uploaded picture'],'backup'=>['ok','Downloaded backup'],'school_info'=>['ok','Saved school info'],'announcement'=>['ok','Announcement'],'school_year_rollover'=>['warn','New school year'],'password_change'=>['warn','Changed own password']];
+  'save_section'=>['ok','Saved section'],'content_edit'=>['warn','Changed an activity'],'content_add'=>['ok','Added an activity'],'content_reset'=>['warn','Reset an activity to the module'],'message_blocked'=>['warn','Blocked a pupil message'],'word_filter_save'=>['warn','Changed the message word lists'],'edit_activity'=>['warn','Edited activity'],'admin_toggle_activity'=>['warn','Showed/hid activity'],'upload_media'=>['ok','Uploaded picture'],'backup'=>['ok','Downloaded backup'],'school_info'=>['ok','Saved school info'],'announcement'=>['ok','Announcement'],'school_year_rollover'=>['warn','New school year'],'password_change'=>['warn','Changed own password']];
 }
 function admin_log_query():array{
  $tab=(string)($_GET['tab']??'all');$days=(int)($_GET['days']??7);if(!in_array($days,[1,7,30,365],true))$days=7;$q=trim((string)($_GET['q']??''));
- $groups=['signins'=>['login','login_failed','login_locked'],'security'=>['login_failed','login_locked','admin_pin_failed','admin_pin_created','admin_pin_changed','admin_reset_password','password_change'],'accounts'=>['create_pupil','create_teacher','update_account','import_pupils','admin_reset_password','admin_toggle_teacher','admin_rename_teacher','admin_move_pupils','save_section','school_year_rollover'],'content'=>['edit_activity','admin_toggle_activity','upload_media','save_assessment','announcement','school_info']];
+ $groups=['signins'=>['login','login_failed','login_locked'],'security'=>['login_failed','login_locked','admin_pin_failed','admin_pin_created','admin_pin_changed','admin_reset_password','password_change'],'accounts'=>['create_pupil','create_teacher','update_account','import_pupils','admin_reset_password','admin_toggle_teacher','admin_rename_teacher','admin_move_pupils','save_section','school_year_rollover'],'content'=>['content_edit','content_add','content_reset','edit_activity','admin_toggle_activity','upload_media','save_assessment','announcement','school_info']];
  if(!isset($groups[$tab]))$tab='all';
  $where='a.created_at>=?';$args=[date('Y-m-d H:i:s',strtotime('-'.$days.' days'))];
  if($tab!=='all'){$where.=' AND a.action IN ('.implode(',',array_fill(0,count($groups[$tab]),'?')).')';$args=array_merge($args,$groups[$tab]);}
@@ -222,7 +261,7 @@ function admin_log_view():void{
 }
 function admin_log_detail(array $r):string{
  $d=(string)$r['details'];
- if($r['action']==='login')return $d==='admin'?'Administrator · password and PIN':ucfirst($d);
+ if($r['action']==='login')return $d==='admin'?'Administrator · password':ucfirst($d);
  if($r['action']==='admin_pin_failed')return 'Wrong try number '.$d;
  if(in_array($r['action'],['update_account','edit_activity','admin_toggle_activity','admin_reset_password','admin_toggle_teacher','admin_rename_teacher','new_pictures'],true)&&ctype_digit($d)){
   $u=one('SELECT name,public_id FROM users WHERE id=?',[(int)$d]);if($u&&$r['action']!=='edit_activity'&&$r['action']!=='admin_toggle_activity')return $u['name'].' · '.$u['public_id'];
@@ -257,10 +296,24 @@ function admin_backup_sql():never{
  header('Content-Type: application/sql; charset=utf-8');header('Content-Disposition: attachment; filename="BULIG-database-'.date('Y-m-d').'.sql"');
  bulig_sql_dump(function(string $t){echo $t;flush();});exit;
 }
+/* v230 Automatic backups (cron/backup.php, once a night): kept in storage/backups/auto, newest 14. */
+const AUTO_BACKUP_KEEP=14;
+function auto_backup_dir():string{return __DIR__.'/../storage/backups/auto';}
+/** Saved automatic backups, newest first: [file, size, time]. */
+function auto_backups():array{$d=auto_backup_dir();if(!is_dir($d))return [];$out=[];foreach(glob($d.'/BULIG-auto-*.sql.gz')?:[] as $f)$out[]=['file'=>basename($f),'size'=>filesize($f),'time'=>filemtime($f)];usort($out,fn($a,$b)=>$b['time']<=>$a['time']);return $out;}
+/** Download the newest automatic backup (administrator). */
+function admin_backup_auto():never{
+ require_role('admin');$b=auto_backups()[0]??null;if(!$b)fail('There is no automatic backup yet. Ask the person who manages the server to schedule cron/backup.php once a night.',404);
+ $f=auto_backup_dir().'/'.$b['file'];if(!preg_match('~^BULIG-auto-[\d-]+\.sql\.gz$~',$b['file'])||!is_file($f))fail('Backup not found.',404);
+ audit('backup','auto download');admin_set('last_backup_at',date('Y-m-d H:i:s'));
+ while(ob_get_level())ob_end_clean();header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$b['file'].'"');header('Content-Length: '.filesize($f));header('Cache-Control: private, no-store');readfile($f);exit;
+}
+/** One line for the Backup card: when the server last saved a backup by itself. */
+function auto_backup_note():string{$b=auto_backups()[0]??null;if(!$b)return 'Automatic backup: not scheduled yet';$h=(time()-$b['time'])/3600;return 'Automatic backup: '.($h<24?'today':(floor($h/24)===1.0?'yesterday':floor($h/24).' days ago')).' · '.count(auto_backups()).' kept';}
 /** The whole database as SQL (tables, then their rows), handed to $write piece by piece. Restore it in phpMyAdmin
     into an EMPTY database. Used by the Backup download and by the copy saved before account IDs are switched. */
 function bulig_sql_dump(callable $write):void{
- $write("-- BULIG full database backup · ".date('Y-m-d H:i:s')."\n-- Restore: phpMyAdmin → select an EMPTY database → Import this file.\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+ $write("-- BULIG Quest full database backup · ".date('Y-m-d H:i:s')."\n-- Restore: phpMyAdmin → select an EMPTY database → Import this file.\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
  foreach(db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t){
   $create=db()->query('SHOW CREATE TABLE `'.$t.'`')->fetch(PDO::FETCH_NUM)[1];$write("DROP TABLE IF EXISTS `$t`;\n$create;\n");
   for($off=0;;$off+=500){$rs=db()->query('SELECT * FROM `'.$t.'` LIMIT 500 OFFSET '.$off)->fetchAll(PDO::FETCH_NUM);if(!$rs)break;
@@ -271,29 +324,32 @@ function bulig_sql_dump(callable $write):void{
 
 /* ---------------------------------------------------------------- Settings */
 function admin_settings_view(array $u):void{
- $tab=(string)($_GET['tab']??'security');$tabs=['security'=>'Security','school'=>'School info','announcements'=>'Announcements','year'=>'School year','schedule'=>'Schedule & cycles','ids'=>'Account IDs'];if(!isset($tabs[$tab]))$tab='security';
- admin_heading('SETTINGS','Your BULIG workspace.','Security, school details, announcements and the end of the school year.');
+ $tab=(string)($_GET['tab']??'security');$tabs=['security'=>'Security','school'=>'School info','announcements'=>'Announcements','year'=>'School year','schedule'=>'Schedule & cycles'];if(function_exists('rbac_can')){if(!rbac_can('school_info'))unset($tabs['school']);if(!rbac_can('announce'))unset($tabs['announcements']);if(!rbac_can('year'))unset($tabs['year'],$tabs['schedule']);}   // v211 role limitsif(!isset($tabs[$tab]))$tab='security';
+ admin_heading('SETTINGS','Your BULIG Quest workspace.','Security, school details, announcements and the end of the school year.');
  echo '<nav class="ws-tabs">';foreach($tabs as $k=>$v)echo '<a class="'.($tab===$k?'on':'').'" href="?page=settings&amp;tab='.$k.'">'.e($v).'</a>';echo '</nav>';
  if($tab==='security'){echo '<div class="ws-g2">';admin_pin_settings($u);
-  echo '<section class="card"><div class="ws-hd"><h2>'.icon('lock').' Sign-in rules</h2></div><div class="ws-chk y">'.icon('check').'<span>Lock an ID after 8 wrong passwords</span><span class="ws-sp">15 minutes</span></div><div class="ws-chk y">'.icon('check').'<span>Lock admin sign-in after 3 wrong PINs</span><span class="ws-sp">15 minutes</span></div><div class="ws-chk y">'.icon('check').'<span>Sign out after no activity</span><span class="ws-sp">2 hours</span></div><div class="ws-chk y">'.icon('check').'<span>Pupil passwords</span><span class="ws-sp">'.(cards_ready()?'Own starter password + QR ticket':'12345678').'</span></div></section></div>';}
+  echo '<section class="card"><div class="ws-hd"><h2>'.icon('lock').' Sign-in rules</h2></div><div class="ws-chk y">'.icon('check').'<span>Lock an ID after 8 wrong passwords</span><span class="ws-sp">15 minutes</span></div><div class="ws-chk y">'.icon('check').'<span>Sign out after no activity</span><span class="ws-sp">2 hours</span></div><div class="ws-chk y">'.icon('check').'<span>Pupil passwords</span><span class="ws-sp">'.(cards_ready()?'Own starter password + QR ticket':'12345678').'</span></div></section></div>';}
+ if($tab==='security'&&function_exists('word_filter_settings'))echo word_filter_settings($u);   // panel revision: message safety (Bisaya words too)
  if($tab==='school'){if(count(school_rows())>1)echo school_filter_bar('settings','&amp;tab=school').'<p class="muted">'.icon('info').' These details are for <b>'.e(admin_setting('school_code','')).'</b>. Each school has its own: choose it above, or open <a href="?page=schools">Schools</a>.</p>';
   echo '<section class="card"><div class="ws-hd"><h2>'.icon('book').' School info</h2><small class="muted">Printed at the top of reports</small></div><form method="post" class="ws-formrow">'.csrf_field().'<input type="hidden" name="action" value="admin_school_info">';
   foreach(['school_name'=>['School name','e.g. Malaybalay Central Elementary School'],'school_id'=>['School ID','e.g. 128001'],'school_district'=>['District / Division','e.g. Malaybalay City Division'],'school_head'=>['School head','Name of the principal'],'school_year'=>['School year',admin_school_year()]] as $k=>[$l,$ph])echo '<label>'.$l.'<input name="'.$k.'" maxlength="150" value="'.e(admin_setting($k,'')).'" placeholder="'.e($ph).'"></label>';
   echo '<button class="btn primary">Save school info</button></form></section>'.(function_exists('rc_logo_settings')?rc_logo_settings():'');}
- if($tab==='announcements'){echo '<div class="ws-g2"><section class="card"><div class="ws-hd"><h2>'.icon('mega').' Announcements</h2><small class="muted">Shown on every teacher’s Overview</small></div>';
-  $list=admin_announcements();if(!$list)echo '<p class="muted">No announcements yet.</p>';
-  foreach($list as $a){$live=($a['until']??'')===''||$a['until']>=date('Y-m-d');echo '<div class="ws-ann '.($live?'':'old').'"><b>'.e($a['title']).'</b>'.e($a['message']).'<small> · '.($live?($a['until']?'until '.e(date('M j, Y',strtotime($a['until']))):'no end date'):'ended').'</small><form method="post">'.csrf_field().'<input type="hidden" name="action" value="admin_announcement_delete"><input type="hidden" name="id" value="'.e($a['id']).'"><button class="ws-link" type="submit">Remove</button></form></div>';}
-  echo '</section><section class="card"><div class="ws-hd"><h2>Post an announcement</h2></div><form method="post" class="stack">'.csrf_field().'<input type="hidden" name="action" value="admin_announcement_add"><label>Title<input name="title" required maxlength="120" placeholder="e.g. Reading Month starts Monday"></label><label>Message<textarea name="message" rows="3" maxlength="400" placeholder="Short details for teachers"></textarea></label><label>Show until (optional)<input type="date" name="until" min="'.date('Y-m-d').'"></label><button class="btn primary">'.icon('mega').'Post announcement</button></form></section></div>';}
- if($tab==='ids')account_ids_settings_view($u);
- if($tab==='schedule'){schedule_admin_view();if(function_exists('cycle_admin_view'))cycle_admin_view();}
+ if($tab==='announcements'){$ar=ann_area($u);$who=$ar['level']==='system'?'everyone in the division':'everyone in '.$ar['name'];
+  echo announcements_board(announcements_for($u)).'<div class="ws-g2"><section class="card"><div class="ws-hd"><h2>'.icon('mega').' Announcements</h2><small class="muted">Your posts reach '.e($who).'</small></div>';
+  echo '<p class="muted">Posts show only in the poster’s area: the Division Admin reaches every school, a Municipal Admin the town, a District Admin the district, a School Admin the school.</p>';
+  $list=array_values(array_filter(admin_announcements(),fn($a)=>ann_mine($a,$u)));if(!$list)echo '<p class="muted">No announcements yet.</p>';
+  foreach($list as $a){$live=($a['until']??'')===''||$a['until']>=date('Y-m-d');echo '<div class="ws-ann '.($live?'':'old').'"><b>'.e($a['title']).'</b>'.e($a['message']).'<small> · '.e($a['area']['name']??'Whole division').' · '.($live?($a['until']?'until '.e(date('M j, Y',strtotime($a['until']))):'no end date'):'ended').'</small><form method="post">'.csrf_field().'<input type="hidden" name="action" value="admin_announcement_delete"><input type="hidden" name="id" value="'.e($a['id']).'"><button class="ws-link" type="submit">Remove</button></form></div>';}
+  echo '</section><section class="card"><div class="ws-hd"><h2>Post an announcement</h2></div><form method="post" class="stack">'.csrf_field().'<input type="hidden" name="action" value="admin_announcement_add"><label>Title<input name="title" required maxlength="120" placeholder="e.g. Reading Month starts Monday"></label><label>Message<textarea name="message" rows="3" maxlength="400" placeholder="Short details for teachers"></textarea></label><p class="muted small">Shown to: <b>'.e($ar['level']==='system'?'Whole division':$ar['name']).'</b></p><label>Show until (optional)<input type="date" name="until" min="'.date('Y-m-d').'"></label><button class="btn primary">'.icon('mega').'Post announcement</button></form></section></div>';}
+ /* v211 the Account IDs tab is removed: IDs never change */
+ if($tab==='schedule'){if(function_exists('answer_hours_admin'))answer_hours_admin();schedule_admin_view();if(function_exists('cycle_admin_view'))cycle_admin_view();}
  if($tab==='year'){$b=admin_setting('last_backup_at','');$fresh=$b!==''&&admin_days_since($b)<1;
   $counts=[];foreach(rows("SELECT pu.grade_level g,COUNT(*) n FROM pupils pu JOIN users u ON u.id=pu.user_id AND u.active=1 GROUP BY pu.grade_level") as $r)$counts[(int)$r['g']]=(int)$r['n'];
   echo '<div class="ws-g2"><section class="card"><div class="ws-hd"><h2>'.icon('cal').' End of school year</h2><small class="muted">Current: '.e(admin_school_year()).'</small></div><div class="ws-steps">';
   echo '<div class="ws-step '.($fresh?'done':'').'"><b class="n">1</b><span><b>Download a backup</b><small>'.($fresh?'Done · '.e(admin_backup_note()):'Required first. Keep this year’s records safe.').'</small></span>'.(!$fresh?'<a class="btn secondary small" href="?page=backup_csv">Download</a>':'').'</div>';
-  echo '<div class="ws-step"><b class="n">2</b><span><b>Move pupils up one grade</b><small>Grades 1–5 move up ('.array_sum(array_intersect_key($counts,array_flip([1,2,3,4,5]))).' pupils). Grade 6 pupils ('.($counts[6]??0).') finish BULIG: their accounts are turned off, their records are kept.</small></span></div>';
+  echo '<div class="ws-step"><b class="n">2</b><span><b>Move pupils up one grade</b><small>Grades 1–5 and 7–9 move up ('.array_sum(array_intersect_key($counts,array_flip([1,2,3,4,5,7,8,9]))).' pupils). Grade 6 and Grade 10 pupils ('.(($counts[6]??0)+($counts[10]??0)).') finish BULIG Quest: their accounts are turned off, their records are kept.</small></span></div>';
   echo '<div class="ws-step"><b class="n">3</b><span><b>Archive this year’s sections</b><small>Pupils keep their teacher, progress, XP and badges. Teachers make new sections and place their pupils.</small></span></div></div>';
   echo '<form method="post" class="ws-year">'.csrf_field().'<input type="hidden" name="action" value="admin_school_year"><label>New school year<input name="new_year" required maxlength="20" value="'.e(admin_next_year()).'"></label><label>Type NEW SCHOOL YEAR to confirm<input name="confirm" required autocomplete="off"></label><button class="btn primary" '.($fresh?'':'disabled').'>'.icon('cal').'Start the new school year</button>'.(!$fresh?'<small class="muted">Download a backup first (step 1).</small>':'').'</form></section>';
-  echo '<section class="card"><div class="ws-hd"><h2>Pupils by grade now</h2></div><div class="ws-bars">';$mx=max([1]+$counts);for($g=1;$g<=6;$g++){$n=$counts[$g]??0;echo '<div class="ws-bar"><span>Grade '.$g.'</span><u><i class="w-'.(int)(round($n/$mx*20)*5).'"></i></u><b>'.$n.'</b></div>';}echo '</div></section></div>';}
+  echo '<section class="card"><div class="ws-hd"><h2>Pupils by grade now</h2></div><div class="ws-bars">';$mx=max([1]+$counts);for($g=1;$g<=GRADE_MAX;$g++){$n=$counts[$g]??0;if($g>6&&!$n&&!array_filter(array_slice($counts,6,null,true)))continue;echo '<div class="ws-bar"><span>Grade '.$g.'</span><u><i class="w-'.(int)(round($n/$mx*20)*5).'"></i></u><b>'.$n.'</b></div>';}echo '</div></section></div>';}
 }
 function admin_next_year():string{$cur=admin_school_year();if(preg_match('/(\d{4})\D+(\d{4})/',$cur,$m))return ($m[1]+1).'–'.($m[2]+1);$y=(int)date('Y');return $y.'–'.($y+1);}
 
@@ -302,12 +358,12 @@ function admin_actions(string $action):void{
  $u=require_role('admin');
  if($action==='admin_level_schedule')schedule_admin_save();
  if($action==='admin_lesson_cycles')cycle_admin_save();
- if($action==='admin_reset_password'){$t=admin_teacher((int)($_POST['id']??0));$p=admin_new_password();q('UPDATE users SET password_hash=? WHERE id=?',[password_hash($p,PASSWORD_DEFAULT),$t['id']]);saved_login_clear((int)$t['id']);try{q("DELETE FROM remember_tokens WHERE user_id=?",[$t['id']]);}catch(Throwable $e){}
+ if($action==='admin_reset_password'){$t=admin_teacher((int)($_POST['id']??0));$p=admin_new_password();q('UPDATE users SET password_hash=? WHERE id=?',[password_hash($p,PASSWORD_DEFAULT),$t['id']]);if(function_exists('sc_clear'))sc_clear((int)$t['id']);   /* v219 a new password clears the PIN */saved_login_clear((int)$t['id']);try{q("DELETE FROM remember_tokens WHERE user_id=?",[$t['id']]);}catch(Throwable $e){}
   audit('admin_reset_password',(string)$t['id']);flash('New password for '.$t['name'].' ('.$t['public_id'].'): '.$p.' — give it to the teacher privately. They can change it in My profile.');go('?page=accounts');}
  if($action==='admin_toggle_teacher'){$t=admin_teacher((int)($_POST['id']??0));q('UPDATE users SET active=1-active WHERE id=?',[$t['id']]);audit('admin_toggle_teacher',(string)$t['id']);flash($t['name'].' is now '.($t['active']?'turned off. They cannot sign in.':'turned on.'));go('?page=accounts');}
  if($action==='admin_section_save'||$action==='admin_section_add'){
   $name=import_name_case(mb_substr(trim((string)($_POST['name']??'')),0,80));$grade=(int)($_POST['grade_level']??0);
-  if($name===''||$grade<1||$grade>6)fail('Type the section name and choose a grade from 1 to 6.');
+  if($name===''||!grade_ok($grade))fail('Type the section name and choose a grade from 1 to 10.');
   if($action==='admin_section_save'){$s=admin_section((int)($_POST['id']??0));$tid=(int)$s['teacher_id'];$sid=(int)$s['id'];}else{$tid=(int)admin_teacher((int)($_POST['teacher']??0))['id'];$sid=0;}
   $t=admin_teacher($tid);
   if(val('SELECT id FROM sections WHERE teacher_id=? AND grade_level=? AND LOWER(name)=LOWER(?) AND id<>?'.(sections_archive_supported()?' AND archived_at IS NULL':''),[$tid,$grade,$name,$sid]))fail($t['name'].' already has Grade '.$grade.' · '.$name.'.');
@@ -337,21 +393,21 @@ function admin_actions(string $action):void{
  if($action==='admin_logo'||$action==='admin_logo_remove'){rc_logo_action($action);}
  if($action==='admin_school_info'){foreach(['school_name','school_id','school_district','school_head','school_year'] as $k)admin_set($k,mb_substr(trim((string)($_POST[$k]??'')),0,150));audit('school_info','saved');flash('School info saved.');go('?page=settings&tab=school');}
  if($action==='admin_announcement_add'){$title=trim((string)($_POST['title']??''));if($title===''||mb_strlen($title)>120)fail('Enter a title of up to 120 characters.');$until=(string)($_POST['until']??'');if($until!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$until))$until='';
-  $list=admin_announcements();array_unshift($list,['id'=>bin2hex(random_bytes(6)),'title'=>$title,'message'=>mb_substr(trim((string)($_POST['message']??'')),0,400),'until'=>$until,'by'=>$u['name'],'at'=>date('Y-m-d H:i')]);admin_set('announcements',json_encode(array_slice($list,0,20),JSON_UNESCAPED_UNICODE));audit('announcement',$title);flash('Announcement posted. Teachers see it on their Overview.');go('?page=settings&tab=announcements');}
- if($action==='admin_announcement_delete'){$id=(string)($_POST['id']??'');admin_set('announcements',json_encode(array_values(array_filter(admin_announcements(),fn($a)=>$a['id']!==$id)),JSON_UNESCAPED_UNICODE));flash('Announcement removed.');go('?page=settings&tab=announcements');}
+  $list=admin_announcements();array_unshift($list,['id'=>bin2hex(random_bytes(6)),'title'=>$title,'message'=>mb_substr(trim((string)($_POST['message']??'')),0,400),'until'=>$until,'by'=>$u['name'],'at'=>date('Y-m-d H:i'),'area'=>ann_area($u)]);admin_set('announcements',json_encode(array_slice($list,0,100),JSON_UNESCAPED_UNICODE));audit('announcement',$title);flash('Announcement pinned on the Bulletin Board for '.(ann_area($u)['level']==='system'?'the whole division':ann_area($u)['name']).'.');go('?page=settings&tab=announcements');}
+ if($action==='admin_announcement_delete'){$id=(string)($_POST['id']??'');admin_set('announcements',json_encode(array_values(array_filter(admin_announcements(),fn($a)=>$a['id']!==$id||!ann_mine($a,$u))),JSON_UNESCAPED_UNICODE));flash('Announcement removed.');go('?page=settings&tab=announcements');}
  if($action==='admin_school_year'){
   if(trim((string)($_POST['confirm']??''))!=='NEW SCHOOL YEAR')fail('Type NEW SCHOOL YEAR (in capital letters) to confirm.');
   $b=admin_setting('last_backup_at','');if($b===''||admin_days_since($b)>=1)fail('Download a backup first (step 1), then start the new school year.');
   if(!sections_archive_supported())fail('Import 015_admin_tools.sql first.');
   $year=mb_substr(trim((string)($_POST['new_year']??'')),0,20)?:admin_next_year();
   db()->beginTransaction();try{
-   $done=(int)val("SELECT COUNT(*) FROM pupils pu JOIN users u ON u.id=pu.user_id AND u.active=1 WHERE pu.grade_level=6");
-   q("UPDATE users u JOIN pupils pu ON pu.user_id=u.id SET u.active=0 WHERE pu.grade_level=6 AND u.role='pupil'");
-   $up=(int)val("SELECT COUNT(*) FROM pupils pu JOIN users u ON u.id=pu.user_id AND u.active=1 WHERE pu.grade_level<6");
-   q("UPDATE pupils pu JOIN users u ON u.id=pu.user_id SET pu.grade_level=pu.grade_level+1,pu.section='Not placed yet' WHERE pu.grade_level<6 AND u.active=1");
+   $done=(int)val("SELECT COUNT(*) FROM pupils pu JOIN users u ON u.id=pu.user_id AND u.active=1 WHERE pu.grade_level IN (6,10)");
+   q("UPDATE users u JOIN pupils pu ON pu.user_id=u.id SET u.active=0 WHERE pu.grade_level IN (6,10) AND u.role='pupil'");
+   $up=(int)val("SELECT COUNT(*) FROM pupils pu JOIN users u ON u.id=pu.user_id AND u.active=1 WHERE pu.grade_level<10 AND pu.grade_level<>6");
+   q("UPDATE pupils pu JOIN users u ON u.id=pu.user_id SET pu.grade_level=pu.grade_level+1,pu.section='Not placed yet' WHERE pu.grade_level<10 AND pu.grade_level<>6 AND u.active=1");
    q('DELETE ps FROM pupil_sections ps JOIN sections s ON s.id=ps.section_id WHERE s.archived_at IS NULL');q('UPDATE sections SET archived_at=NOW() WHERE archived_at IS NULL');
    admin_set('school_year',$year);audit('school_year_rollover',$year.' · '.$up.' moved up · '.$done.' finished');db()->commit();
   }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
-  flash('School year '.$year.' started. '.$up.' pupils moved up a grade and '.$done.' Grade 6 pupils finished BULIG. Teachers can now make new sections.');go('?page=settings&tab=year');}
+  flash('School year '.$year.' started. '.$up.' pupils moved up a grade and '.$done.' Grade 6 and Grade 10 pupils finished BULIG Quest. Teachers can now make new sections.');go('?page=settings&tab=year');}
 }
 const ADMIN_ACTIONS=['admin_logo','admin_logo_remove','admin_reset_password','admin_toggle_teacher','admin_rename_teacher','admin_move_pupils','admin_school_info','admin_announcement_add','admin_announcement_delete','admin_school_year','admin_level_schedule','admin_lesson_cycles','admin_section_save','admin_section_add','admin_section_delete'];

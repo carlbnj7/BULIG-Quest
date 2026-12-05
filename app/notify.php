@@ -57,7 +57,7 @@ function notif_bell(array $u,string $cls):string{
 
 /** The round picture on the left of each notification. */
 function notif_icon(string $k):string{
- $ic=['update'=>'<path d="M4 15a8 8 0 0 1 16 0"/><path d="M2 15h20v3H2z"/><path d="M12 7v4M9 8l1 3M15 8l-1 3"/>','bug'=>'<path d="M8 8a4 4 0 0 1 8 0v1H8z"/><rect x="7" y="9" width="10" height="11" rx="5"/><path d="M12 13v7M3 13h4m10 0h4M4 7l3 2m13-2-3 2M4 20l3-3m13 3-3-3"/>','note'=>'<path d="M4 5h16v11H8l-4 4z"/>','again'=>'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>','badge'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>','certificate'=>'<path d="M7 3h10v12l-5-3-5 3z"/><circle cx="12" cy="8" r="2"/>','check'=>'<path d="M5 12l4 4 10-10"/>','edit'=>'<path d="M4 20h4L19 9l-4-4L4 16z"/>','people'=>'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/>','alert'=>'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>','account'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>','info'=>'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>','help'=>'<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4m0-1V4.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V11m0-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L4 15.5a1.6 1.6 0 0 1 2.5-2L8 15"/>','schedule'=>'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0"/>','rlevel'=>'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 4-4 4 4M12 8.5V17"/>','month'=>'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>'];
+ $ic=['update'=>'<path d="M4 15a8 8 0 0 1 16 0"/><path d="M2 15h20v3H2z"/><path d="M12 7v4M9 8l1 3M15 8l-1 3"/>','bug'=>'<path d="M8 8a4 4 0 0 1 8 0v1H8z"/><rect x="7" y="9" width="10" height="11" rx="5"/><path d="M12 13v7M3 13h4m10 0h4M4 7l3 2m13-2-3 2M4 20l3-3m13 3-3-3"/>','note'=>'<path d="M4 5h16v11H8l-4 4z"/>','again'=>'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>','badge'=>'<path d="M12 3l2.7 5.6 6.2.9-4.5 4.3 1.1 6.1L12 17l-5.5 2.9 1.1-6.1L3 9.5l6.2-.9z"/>','certificate'=>'<path d="M7 3h10v12l-5-3-5 3z"/><circle cx="12" cy="8" r="2"/>','check'=>'<path d="M5 12l4 4 10-10"/>','edit'=>'<path d="M4 20h4L19 9l-4-4L4 16z"/>','people'=>'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/>','alert'=>'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>','account'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>','info'=>'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>','help'=>'<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4m0-1V4.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V11m0-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L4 15.5a1.6 1.6 0 0 1 2.5-2L8 15"/>','schedule'=>'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0"/>','week'=>'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 17l3-3 2 2 4-4"/>','rlevel'=>'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 4-4 4 4M12 8.5V17"/>','month'=>'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>'];
  $ic['bugfixed']=$ic['bug'];
  return '<span class="nt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'.($ic[$k]??$ic['info']).'</svg></span>';
 }
@@ -97,7 +97,7 @@ function notifications_view(array $u):void{
   return $h.'</div>';};
  echo '<div class="nt-list">';
  if($live){echo '<p class="eyebrow nt-day">NEEDS YOU NOW <small>These go away by themselves when the work is done.</small></p>';foreach($live as [$k,$t,$s,$href,$b])echo $row($k,$t,$s,$href,$b,true,null);}
- $day='';$btns=['schedule'=>'Open','month'=>'See it','help'=>'See pupil','note'=>'Open','again'=>'Start','badge'=>'See it','rlevel'=>'See it','certificate'=>$u['role']==='teacher'?'Print':'See it','account'=>'Open'];
+ $day='';$btns=['schedule'=>'Open','month'=>'See it','help'=>'See pupil','note'=>'Open','again'=>'Start','badge'=>'See it','rlevel'=>'See it','week'=>'See it','certificate'=>$u['role']==='teacher'?'Print':'See it','account'=>'Open'];
  foreach($saved as $r){$d=date('Y-m-d',strtotime((string)$r['created_at']));$lab=$d===date('Y-m-d')?'TODAY':($d===date('Y-m-d',strtotime('-1 day'))?'YESTERDAY':strtoupper(date('F j',strtotime($d))));
   if($lab!==$day){$day=$lab;echo '<p class="eyebrow nt-day">'.e($lab).'</p>';}
   $url=(string)$r['url'];echo $row((string)$r['kind'],(string)$r['title'],(string)$r['body'],'?page=notifications&open='.(int)$r['id'],$url!==''?($btns[$r['kind']]??'Open'):'',$r['read_at']===null,$r);}
@@ -114,8 +114,17 @@ function notif_action(string $action):void{
  go($back);
 }
 /** Open one notification: mark it as read, then go where it points. */
+/** v211 A person with several roles opens a notification that belongs to another role (for example a teacher note while
+    using School Admin): BULIG switches to the role that can open it, so the link never ends on "not allowed". */
+function notif_role_for(array $u,string $url):void{
+ if(count($u['roles']??[])<2||!function_exists('rbac_key'))return;parse_str(ltrim($url,'?'),$q);$pg=(string)($q['page']??'');$need=$GLOBALS['bulig_perm'][$pg]??null;
+ $ok=$need===null||in_array($u['role'],$need,true);
+ if($ok&&$pg==='messages'&&!empty($q['id'])&&$u['role']==='admin'&&!(int)val('SELECT 1 FROM admin_messages WHERE id=? AND sender_id=?',[(int)$q['id'],(int)$u['id']]))$ok=false;   // a message received as a teacher
+ if($ok)return;
+ foreach($u['roles'] as $r){$fam=ROLES[$r['role']][2]??'';if(($need===null||in_array($fam,$need,true))&&$fam!==$u['role']){$_SESSION['active_role']=rbac_key($r);unset($_SESSION['school_filter']);return;}}
+}
 function notif_open(array $u):void{
  $id=(int)($_GET['open']??0);if(!$id||!notif_ready())return;$r=one('SELECT * FROM notifications WHERE id=? AND user_id=?',[$id,(int)$u['id']]);if(!$r)return;
  q('UPDATE notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=?',[$id]);$url=(string)$r['url'];
- if($url!==''&&str_starts_with($url,'?page='))go($url);
+ if($url!==''&&str_starts_with($url,'?page=')){notif_role_for($u,$url);go($url);}
 }

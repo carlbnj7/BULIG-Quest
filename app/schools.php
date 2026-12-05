@@ -13,7 +13,8 @@ const SCHOOL_KEYS=['school_name'=>'name','school_id'=>'school_no','school_distri
 const SCHOOL_ACTIONS=['muni_add','muni_delete','school_add','school_save','school_logo','school_logo_remove','teacher_school','school_delete'];
 
 function schools_ready():bool{static $r=null;if($r===null){try{$r=(bool)one("SHOW TABLES LIKE 'schools'")&&(bool)one("SHOW COLUMNS FROM users LIKE 'school_id'");}catch(Throwable $e){$r=false;}}return $r;}
-function school_rows(bool $activeOnly=false):array{static $c=null;if(!schools_ready())return [];if($c===null)$c=rows('SELECT * FROM schools ORDER BY id');return $activeOnly?array_values(array_filter($c,fn($s)=>(int)$s['active']===1)):$c;}
+function school_rows(bool $activeOnly=false):array{static $c=null;if(!schools_ready())return [];if($c===null){$c=rows('SELECT * FROM schools ORDER BY id');$my=function_exists('rbac_my_schools')?rbac_my_schools():null;if($my!==null)$c=array_values(array_filter($c,fn($s)=>in_array((int)$s['id'],$my,true)));}   // v210 a role sees only the schools of its area
+ return $activeOnly?array_values(array_filter($c,fn($s)=>(int)$s['active']===1)):$c;}
 function school_row(int $id):?array{foreach(school_rows() as $s)if((int)$s['id']===$id)return $s;return null;}
 function school_default_id():int{$r=school_rows();return $r?(int)$r[0]['id']:0;}
 function school_label(array $s):string{return $s['code'].($s['name']!==''?' · '.$s['name']:'');}
@@ -22,7 +23,7 @@ function school_use(int $id):void{if($id&&school_row($id))$GLOBALS['bulig_school
 /** The school of one account (teachers and pupils; 0 for administrators). */
 function user_school_id(int $uid):int{if(!schools_ready())return 0;static $c=[];return $c[$uid]??=(int)val('SELECT school_id FROM users WHERE id=?',[$uid]);}
 /** The administrator's school filter: 0 = all schools. */
-function school_filter_id():int{if(!schools_ready()||count(school_rows())<2)return 0;$f=(int)($_SESSION['school_filter']??0);return school_row($f)?$f:0;}
+function school_filter_id():int{if(!schools_ready())return 0;$my=function_exists('rbac_my_schools')?rbac_my_schools():null;if($my!==null&&count($my)===1)return $my[0];if(count(school_rows())<2)return 0;$f=(int)($_SESSION['school_filter']??0);return school_row($f)?$f:0;}
 /** The school in use for this request, or 0 (then the first school). */
 function school_ctx_id():int{
  if(!schools_ready())return 0;if(!empty($GLOBALS['bulig_school']))return (int)$GLOBALS['bulig_school'];
@@ -41,9 +42,9 @@ function school_setting_save(string $key,string $value):bool{
 /** Put a new teacher or pupil in the school in use (a pupil: their teacher's school). */
 function school_mark_user(int $uid,?int $school=null):void{if(!schools_ready())return;$sid=$school??(school_ctx_id()?:school_default_id());if($sid)q('UPDATE users SET school_id=? WHERE id=?',[$sid,$uid]);}
 /** SQL limiting accounts to the administrator's school filter (alias of the users table). */
-function school_users_sql(string $a='u'):string{$f=school_filter_id();return $f?' AND '.$a.'.school_id='.$f:'';}
+function school_users_sql(string $a='u'):string{$f=school_filter_id();if($f)return ' AND '.$a.'.school_id='.$f;$my=function_exists('rbac_my_schools')?rbac_my_schools():null;return $my===null?'':' AND '.$a.'.school_id IN ('.($my?implode(',',array_map('intval',$my)):'0').')';}
 /** SQL limiting sections (alias s) to the filter: sections of that school's teachers. */
-function school_sections_sql():string{$f=school_filter_id();return $f?' AND s.teacher_id IN (SELECT id FROM users WHERE role=\'teacher\' AND school_id='.$f.')':'';}
+function school_sections_sql():string{$f=school_filter_id();$my=function_exists('rbac_my_schools')?rbac_my_schools():null;$in=$f?(string)$f:($my===null?'':($my?implode(',',array_map('intval',$my)):'0'));return $in!==''?' AND s.teacher_id IN (SELECT id FROM users WHERE role=\'teacher\' AND school_id IN ('.$in.'))':'';}
 
 /* ---------- the filter bar on the administrator's pages ---------- */
 function school_filter_bar(string $page,string $extra=''):string{
@@ -93,21 +94,26 @@ function school_overview():string{
 
 /* ---------- the Schools page ---------- */
 function schools_view():void{
- if(!schools_ready()){admin_heading('PEOPLE','Schools','More than one school in one BULIG.');echo '<section class="card"><p>'.icon('info').' Import <b>live-update/031_schools.sql</b> in phpMyAdmin first. Then each school gets its own code, name and logo here.</p></section>';return;}
+ if(!schools_ready()){admin_heading('PEOPLE','Schools','More than one school in one BULIG Quest.');echo '<section class="card"><p>'.icon('info').' Import <b>live-update/031_schools.sql</b> in phpMyAdmin first. Then each school gets its own code, name and logo here.</p></section>';return;}
  $cnt=school_counts();$all=school_rows();$yy=date('y');
  admin_heading('PEOPLE','Schools','Each school has its own code, name and logo. Teachers belong to a school, and their pupils get IDs with that school’s code.','<a class="btn primary" href="#add-school">'.icon('useredit').'Add a school</a>');
  echo admin_kpis([['school',count($all),count($all)===1?'School':'Schools','',false],['user',array_sum(array_column($cnt,'t')),'Teachers','',false],['people',number_format(array_sum(array_column($cnt,'p'))),'Pupils','',false],['book',array_sum(array_column($cnt,'s')),'Sections','',false]]);
  $fm=(string)($_GET['muni']??'');$fd=(string)($_GET['district']??'');$M=munis();if(!isset($M[$fm]))$fm='';
- if($M){echo '<form method="get" class="card sc-filter"><input type="hidden" name="page" value="schools"><label>Municipality<select name="muni" data-muni-f><option value="">All municipalities</option>';foreach($M as $m=>$n)echo '<option'.($m===$fm?' selected':'').' data-d="'.e(json_encode(muni_districts($m,(int)$n))).'">'.e($m).'</option>';
+ if($M){echo '<form method="get" action="#sc-filter" id="sc-filter" class="card sc-filter"><input type="hidden" name="page" value="schools"><label>Municipality<select name="muni" data-muni-f><option value="">All municipalities</option>';foreach($M as $m=>$n)echo '<option'.($m===$fm?' selected':'').' data-d="'.e(json_encode(muni_districts($m,(int)$n))).'">'.e($m).'</option>';
   echo '</select></label><label>District<select name="district" data-muni-fd><option value="">All districts</option>';if($fm!=='')foreach(muni_districts($fm,(int)$M[$fm]) as $d)echo '<option'.($d===$fd?' selected':'').'>'.e($d).'</option>';
   echo '</select></label><button class="btn primary">'.icon('search').'Show</button>'.($fm!==''?'<a class="btn quiet" href="?page=schools">Clear</a>':'').'</form>';
   if($fm!==''){$ok=$fd!==''?[$fd]:muni_districts($fm,(int)$M[$fm]);$all=array_values(array_filter($all,fn($x)=>in_array((string)$x['district'],$ok,true)));if(!$all)echo '<section class="card"><p class="muted">No school in '.e($fd!==''?$fd:$fm).' yet.</p></section>';}}
- echo '<div class="sc-grid">';
- foreach($all as $i=>$s){$sid=(int)$s['id'];$c=$cnt[$sid]??['t'=>0,'p'=>0,'s'=>0];$logo=$s['logo']!==''&&is_file(__DIR__.'/../public/'.$s['logo']);
+ $ft=(string)($_GET['type']??'');$grp=fn(string $t)=>school_is_als($t)?'als':$t;if(!in_array($ft,['elementary','jhs','integrated','als'],true))$ft='';
+ $tc=['elementary'=>0,'jhs'=>0,'integrated'=>0,'als'=>0];foreach($all as $x)$tc[$grp(school_type((int)$x['id']))]++;
+ echo '<nav class="sc-types" aria-label="School level">';foreach([''=>'All schools · '.count($all),'elementary'=>'Elementary · '.$tc['elementary'],'jhs'=>'Junior High · '.$tc['jhs'],'integrated'=>'Integrated · '.$tc['integrated'],'als'=>'ALS · '.$tc['als']] as $k=>$v)if($k===''||$tc[$k])echo '<a class="chip'.($ft===$k?' on':'').'" href="?page=schools'.($fm!==''?'&amp;muni='.rawurlencode($fm):'').($fd!==''?'&amp;district='.rawurlencode($fd):'').($k!==''?'&amp;type='.$k:'').'">'.e($v).'</a>';echo '</nav>';
+ $groups=[];foreach($all as $i=>$x){$t=$grp(school_type((int)$x['id']));if($ft===''||$ft===$t)$groups[$t][$i]=$x;}
+ foreach(['elementary'=>'Elementary schools','jhs'=>'Junior High schools','integrated'=>'Integrated schools','als'=>'ALS learning centers (Alternative Learning System)'] as $gk=>$gt){if(empty($groups[$gk]))continue;
+ echo '<h2 class="sc-gh">'.e($gt).' <span>'.count($groups[$gk]).'</span></h2><div class="sc-grid">';
+ foreach($groups[$gk] as $i=>$s){$sid=(int)$s['id'];$c=$cnt[$sid]??['t'=>0,'p'=>0,'s'=>0];$logo=$s['logo']!==''&&is_file(__DIR__.'/../public/'.$s['logo']);
   echo '<section class="card sc-card" id="school-'.$sid.'"><div class="sc-top">'.($logo?'<img class="sc-logo" src="'.e($s['logo']).'" alt="">':'<span class="sc-logo c'.($i%4).'">'.e($s['code']).'</span>').'<div><h3>'.e($s['name']!==''?$s['name']:$s['code']).'</h3><small>'.e(trim(($s['school_no']!==''?'School ID '.$s['school_no']:'').($s['district']!==''?' · '.$s['district']:''),' ·')?:'Add the School ID and district in View school').'</small></div><span class="sc-tag c'.($i%4).'">'.e($s['code']).'</span></div>';
   echo '<div class="sc-stats"><div><b>'.$c['t'].'</b><span>Teachers</span></div><div><b>'.number_format($c['p']).'</b><span>Pupils</span></div><div><b>'.$c['s'].'</b><span>Sections</span></div></div>';
-  echo '<div class="ws-btns sc-viewrow"><a class="btn primary small" href="?page=school&amp;id='.$sid.'">'.icon('eye').'View school</a></div></section>';}
- echo '</div>';
+  echo '<div class="ws-btns sc-viewrow"><span class="sc-lv sc-lv-'.$gk.'">'.e(school_type_label(school_type($sid))).'</span><a class="btn primary small" href="?page=school&amp;id='.$sid.'">'.icon('eye').'View school</a></div></section>';}
+ echo '</div>';}
  echo '<section class="card sc-add" id="add-school"><h2>'.icon('useredit').' Add a school</h2><form method="post" class="sc-form">'.csrf_field().'<input type="hidden" name="action" value="school_add">'.school_fields(['code'=>'','name'=>'','school_no'=>'','district'=>'','head'=>''],true)
   .'<p class="sc-full sc-prev" data-sc-prev>Pupils of this school will get IDs like <b>CODE'.$yy.'0001</b>. Teachers like <b>CODET0001</b>.</p><button class="btn primary">'.icon('check').'Save school</button></form></section>';
  echo muni_card().'<p class="muted">The Division logo is the same for every school: Settings › School info.</p>';
@@ -133,13 +139,14 @@ function school_fields(array $s,bool $add=false):string{
   .'<label>School code<input name="code"'.($add?' readonly tabindex="-1" class="sc-autocode"':' required').' maxlength="10" pattern="[A-Za-z]{3,10}" value="'.e($s['code']).'" placeholder="'.($add?'Type the school name first':'e.g. MFCES').'" data-sc-code'.($add?' data-sc-auto data-taken="'.e($taken).'"':'').'>'.($add?'<small class="muted">Made by itself from the school name, for example Plantation Elementary School → PES. If another school has PES, it becomes PLES.</small>':'').'</label>'
   .'<label>School ID<input name="school_no" maxlength="40" value="'.e($s['school_no']).'" placeholder="e.g. 128001"></label>'
   .muni_fields((string)$s['district'])
-  .'<label>School head<input name="head" maxlength="150" value="'.e($s['head']).'" placeholder="Name of the principal"></label>';
+  .'<label>School head<input name="head" maxlength="150" value="'.e($s['head']).'" placeholder="Name of the principal"></label>'.school_type_field((int)($s['id']??0));
 }
 /* v209 Municipalities and districts: the administrator adds each municipality and how many districts it has
    (Manolo Fortich, 2 → Manolo Fortich District I and II). Kept in settings (no SQL). A school picks them from lists. */
 function munis():array{$j=json_decode(function_exists('admin_setting')?admin_setting('municipalities','[]'):'[]',true);return is_array($j)?$j:[];}
 function roman(int $n):string{$r='';foreach(['X'=>10,'IX'=>9,'V'=>5,'IV'=>4,'I'=>1] as $k=>$v)while($n>=$v){$r.=$k;$n-=$v;}return $r;}
-function muni_districts(string $m,int $n):array{if($n<=1)return [$m.' District'];$o=[];for($i=1;$i<=$n;$i++)$o[]=$m.' District '.roman($i);return $o;}
+function muni_districts(string $m,int $n):array{if($n<=1)return [$m.' District',$m.' ALS District'];$o=[];for($i=1;$i<=$n;$i++)$o[]=$m.' District '.roman($i);for($i=1;$i<=$n;$i++)$o[]=$m.' ALS District '.roman($i);return $o;}   // v212 each town also has the same number of ALS districts (Alternative Learning System)
+function is_als_district(string $d):bool{return (bool)preg_match('/\bALS\b/u',$d);}
 function muni_fields(string $cur):string{
  $M=munis();if(!$M)return '<label>District<input name="district" maxlength="150" value="'.e($cur).'" placeholder="Add municipalities first, under Municipalities and districts"></label>';
  $selM='';foreach($M as $m=>$n)if(in_array($cur,muni_districts($m,(int)$n),true))$selM=$m;
@@ -164,7 +171,7 @@ function school_actions(string $action):void{
  if($action==='teacher_school'){$t=admin_teacher($id);$sid=(int)($_POST['school_id']??0);if(!school_row($sid))fail('Choose a school.');
   db()->beginTransaction();try{q('UPDATE users SET school_id=? WHERE id=?',[$sid,$id]);q('UPDATE users SET school_id=? WHERE id IN (SELECT pupil_id FROM teacher_pupils WHERE teacher_id=?)',[$sid,$id]);db()->commit();}catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
   audit('teacher_school',$t['public_id'].' → '.school_row($sid)['code']);flash($t['name'].' and their pupils are now in '.school_row($sid)['code'].'. Their IDs stay the same.');go('?page=accounts');}
- if($action==='school_delete'){$s=school_row($id);if(!$s)fail('School not found.',404);if(count(school_rows())<2)fail('BULIG needs at least one school. Add another school before deleting this one.');
+ if($action==='school_delete'){$s=school_row($id);if(!$s)fail('School not found.',404);if(count(school_rows())<2)fail('BULIG Quest needs at least one school. Add another school before deleting this one.');
   if(strtoupper(trim((string)($_POST['confirm']??'')))!==strtoupper((string)$s['code']))fail('Type the school code '.$s['code'].' in the box to confirm.');
   $u=current_user();db()->beginTransaction();try{$r=delete_school($id,(int)$u['id']);audit('school_delete',$s['code'].': '.count($r['teachers']).' teachers, '.count($r['pupils']).' pupils');db()->commit();}catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
   foreach($r['teachers'] as $t)del_files($t['avatar_path'],(int)$t['id'],false);foreach($r['pupils'] as $p)del_files($p['avatar_path'],(int)$p['id'],true);
@@ -179,8 +186,8 @@ function school_actions(string $action):void{
  if(!valid_school_code($code))fail('Use 3 to 10 letters (A–Z) for the school code, for example MFCES.');if(mb_strlen($name)<3)fail('Type the name of the school.');
  if(val('SELECT 1 FROM schools WHERE code=? AND id<>?',[$code,$id]))fail('Another school already uses the code '.$code.'. Each school needs its own code'.($action==='school_add'?', for example '.unique_school_code($name!==''?$name:$code,array_map(fn($r)=>$r['code'],school_rows(true))):'').'.');
  $vals=[$code,$name,mb_substr(trim((string)($_POST['school_no']??'')),0,40),mb_substr(trim((string)($_POST['district']??'')),0,150),mb_substr(trim((string)($_POST['head']??'')),0,150)];
- if($action==='school_add'){q('INSERT INTO schools(code,name,school_no,district,head) VALUES(?,?,?,?,?)',$vals);$id=(int)db()->lastInsertId();audit('school_add',$code);flash($name.' is added. New teachers of this school get IDs like '.account_id_format('teacher',$code,date('y'),1).'.');}
- else{if(!school_row($id))fail('School not found.',404);q('UPDATE schools SET code=?,name=?,school_no=?,district=?,head=? WHERE id=?',array_merge($vals,[$id]));audit('school_save',$code);flash('School saved.');}
+ if($action==='school_add'){q('INSERT INTO schools(code,name,school_no,district,head) VALUES(?,?,?,?,?)',$vals);$id=(int)db()->lastInsertId();school_type_save($id);audit('school_add',$code);flash($name.' is added. New teachers of this school get IDs like '.account_id_format('teacher',$code,date('y'),1).'.');}
+ else{if(!school_row($id))fail('School not found.',404);q('UPDATE schools SET code=?,name=?,school_no=?,district=?,head=? WHERE id=?',array_merge($vals,[$id]));school_type_save($id);audit('school_save',$code);flash('School saved.');}
  go($action==='school_add'?'?page=schools#school-'.$id:'?page=school&id='.$id.'#sp-manage');
 }
 /** "School" choice for a new teacher (Add teachers), set to the filter's school. */

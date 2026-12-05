@@ -2,7 +2,7 @@
 /* Account IDs (v2)
    Pupil    PCES260001   school code + year the account was made + number (a new count each year)
    Teacher  PCEST0001    school code + T + number
-   Admin    A260001      A + year + number
+   Admin    A0001        A + number (v215: no year, like teachers; role IDs too: DV0001, MA0001, DA0001, CD0001…)
    The school code has 3–10 letters (Settings › Account IDs). Numbers have at least 4 digits and simply grow
    longer after 9999. Each school code keeps its own numbers for pupils and for teachers in id_sequences
    (kind "p:PCES:26", "t:PCES", "a:26"). A number is only taken inside a transaction, so two people never get the
@@ -57,9 +57,9 @@ function school_code():string{
 /* ---------- making a new ID ---------- */
 function account_id_format(string $role,string $code,string $yy,int $n):string{
  $num=str_pad((string)$n,4,'0',STR_PAD_LEFT);
- return match($role){'pupil'=>$code.$yy.$num,'teacher'=>$code.'T'.$num,default=>'A'.$yy.$num};
+ return match($role){'pupil'=>$code.$yy.$num,'teacher'=>$code.'T'.$num,default=>'A'.$num};
 }
-function account_id_kind(string $role,string $code,string $yy):string{return match($role){'pupil'=>'p:'.$code.':'.$yy,'teacher'=>'t:'.$code,default=>'a:'.$yy};}
+function account_id_kind(string $role,string $code,string $yy):string{return match($role){'pupil'=>'p:'.$code.':'.$yy,'teacher'=>'t:'.$code,default=>'a'};}
 /** True when the ID belongs to an account now, or was an account's old ID (old IDs still sign in). */
 function account_id_taken(string $id):bool{
  if(val('SELECT 1 FROM users WHERE public_id=?',[$id]))return true;
@@ -87,7 +87,7 @@ function new_account_id(string $role,?string $code=null,?string $yy=null):string
 }
 /** True when an ID already has the v2 shape for its role. */
 function account_id_is_v2(string $id,string $role):bool{
- return match($role){'pupil'=>(bool)preg_match('/^[A-Z]{3,10}\d{6,}$/D',$id),'teacher'=>(bool)preg_match('/^[A-Z]{3,10}T\d{4,}$/D',$id),default=>(bool)preg_match('/^A\d{6,}$/D',$id)};
+ return match($role){'pupil'=>(bool)preg_match('/^[A-Z]{3,10}\d{6,}$/D',$id),'teacher'=>(bool)preg_match('/^[A-Z]{3,10}T\d{4,}$/D',$id),default=>(bool)preg_match('/^(A|DV|MA|MV|DA|DS|SA|SP)\d{6,}$/D',$id)};   // v211 role letters for admin accounts
 }
 
 /* ---------- old IDs ---------- */
@@ -158,7 +158,7 @@ function account_ids_switch(string $code,bool $ownBackup):array{
  if(!account_ids_ready())throw new RuntimeException('Import 027_account_ids.sql in phpMyAdmin first.');
  $backup='';
  account_ids_match_collation();
- try{$backup=account_ids_backup('before-new-ids');}catch(Throwable $e){if(!$ownBackup)throw new RuntimeException('BULIG could not save a backup copy ('.$e->getMessage().'), so nothing was changed. Download a backup from Print & download › Backup (or export the database in phpMyAdmin), then tick “I already saved a backup” and try again.');}
+ try{$backup=account_ids_backup('before-new-ids');}catch(Throwable $e){if(!$ownBackup)throw new RuntimeException('BULIG Quest could not save a backup copy ('.$e->getMessage().'), so nothing was changed. Download a backup from Print & download › Backup (or export the database in phpMyAdmin), then tick “I already saved a backup” and try again.');}
  db()->beginTransaction();
  try{
   /* rows left from a switch that was later reversed by restoring a backup: that account has its old ID again */
@@ -197,6 +197,7 @@ function account_ids_undo():int{
 /* ---------- admin: actions, downloads and the Settings › Account IDs tab ---------- */
 function account_ids_action(string $action):never{
  $u=require_role('admin');$back='?page=settings&tab=ids';
+ if(in_array($action,['admin_school_code','admin_ids_switch','admin_ids_undo'],true))fail('IDs never change in BULIG Quest. This was removed.',403);   // v211
  if($action==='admin_school_code'){
   $c=strtoupper(trim((string)($_POST['school_code']??'')));
   if(!valid_school_code($c)){flash('Use 3 to 10 letters (A–Z) for the school code, for example PCES.');go($back);}
@@ -226,7 +227,7 @@ function account_ids_download(string $what):never{
  fclose($h);exit;
 }
 /** A short note on the admin Overview while some accounts still have an old ID. */
-function account_ids_admin_notice():string{
+function account_ids_admin_notice():string{return '';   // v211 IDs never change: no switch notice
  if(!account_ids_ready())return '';$n=count(account_ids_old());if(!$n)return '';
  return '<a class="ids-notice" href="?page=settings&amp;tab=ids#switch-ids">'.icon('key').'<span><b>New account IDs are ready</b><small>'.$n.' '.($n===1?'account still uses':'accounts still use').' an old ID. Open Settings › Account IDs to switch them.</small></span>'.icon('arrow').'</a>';
 }
@@ -251,7 +252,7 @@ function account_ids_settings_view(array $u):void{
    foreach(array_slice($plan,0,80) as $p)echo '<tr><td><b>'.e($p['name']).'</b><small>'.e(ucfirst($p['role'])).'</small></td><td class="ids-old">'.e($p['old']).'</td><td class="ids-arrow" aria-hidden="true">'.icon('arrow').'</td><td class="ids-new">'.e($p['new']).'</td></tr>';
    echo '</tbody></table></div>'.(count($plan)>80?'<p class="muted">… and '.(count($plan)-80).' more. The full list is in the download after switching.</p>':'');
    echo '<form method="post" class="ids-go">'.csrf_field().'<input type="hidden" name="action" value="admin_ids_switch"><input type="hidden" name="school_code" value="'.e($code).'">'
-    .'<label class="ids-own"><input type="checkbox" name="own_backup" value="1"> I already saved a backup myself (only needed if BULIG cannot save one)</label>'
+    .'<label class="ids-own"><input type="checkbox" name="own_backup" value="1"> I already saved a backup myself (only needed if BULIG Quest cannot save one)</label>'
     .'<button class="btn primary" data-confirm="Save a backup copy and switch '.count($plan).' '.(count($plan)===1?'account':'accounts').' to the new IDs with school code '.e($code).'? Old IDs will keep working.">'.icon('swap').'Save a backup and switch '.count($plan).' '.(count($plan)===1?'account':'accounts').'</button></form></section>';
   }else{
    echo '<section class="card" id="switch-ids"><div class="ws-hd"><h2>'.icon('check').' Every account has a new ID</h2>'.($done?'<small class="muted">Switched '.e(date('M j, Y',strtotime((string)$done['at']))).' · '.(int)$done['count'].' accounts</small>':'').'</div>';

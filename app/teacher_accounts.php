@@ -10,7 +10,7 @@ function teacher_must_change(?array $u):bool{return $u!==null&&$u['role']==='tea
 /** The pupil or teacher a scanned sign-in key belongs to. */
 function card_user_any(string $key):?array{
  if(!cards_ready()||!preg_match('~^[A-Za-z0-9_-]{20,40}$~',$key))return null;
- return one("SELECT u.* FROM pupil_cards c JOIN users u ON u.id=c.user_id WHERE c.key_hash=? AND u.role IN ('pupil','teacher') AND u.active=1",[hash('sha256',$key)])?:null;
+ return one("SELECT u.* FROM pupil_cards c JOIN users u ON u.id=c.user_id WHERE c.key_hash=? AND u.role IN ('pupil','teacher','admin') AND u.active=1",[hash('sha256',$key)])?:null;   // v211 every ID card signs in
 }
 /** The teacher sign-in form with the Teacher ID filled in. */
 function teacher_login_url(array $t):string{return '?page=login&role=teacher&form=1&id='.rawurlencode((string)$t['public_id']);}
@@ -27,27 +27,24 @@ function teacher_create(string $name,string $sex):array{
  q('INSERT INTO users(public_id,role,name,password_hash) VALUES(?,?,?,?)',[$public,'teacher',$name,password_hash(bin2hex(random_bytes(16)),PASSWORD_DEFAULT)]);$id=(int)db()->lastInsertId();school_mark_user($id);
  q('INSERT INTO teachers VALUES(?)',[$id]);tf_set_sex($id,$sex);
  $card=card_issue($id,true);
- notify($id,'account','Welcome to BULIG, '.explode(' ',trim($name))[0].'!','Start by adding a section, then your pupils.','?page=sections');
+ notify($id,'account','Welcome to BULIG Quest, '.explode(' ',trim($name))[0].'!','Start by adding a section, then your pupils.','?page=sections');
  return ['id'=>$id,'public'=>$public,'pw'=>$card['pw']];
 }
 
 /** One Teacher Pass: the same ticket as the pupils' Reading Pass, for a teacher. */
-function teacher_ticket_html(array $t,?string $key,?string $pw,int $n):string{
+function teacher_ticket_html(array $t,?string $key,?string $pw,int $n):string{   // v211 an ID card (pupils keep tickets)
  $qr=$key?'?page=login&key='.rawurlencode($key):teacher_login_url($t);$sec=(string)($t['sections']??'');
- return '<article class="tk tk-teacher"><div class="tk-main"><img class="tk-bgimg" src="assets/images/ticket-bg.webp?v=1" alt="" aria-hidden="true"><div class="tk-band"><img class="tk-logo" src="assets/brand/bulig-gamified.webp" alt="BULIG"><b>TEACHER PASS</b>'.pass_logos((int)$t['id'],'teacher').'</div><div class="tk-info"><strong class="tk-name'.tk_name_fit($t['name']).'">'.e($t['name']).'</strong><span class="tk-sec">'.($sec!==''?'<span>'.e($sec).'</span>':'').'<span class="tk-lvl">TEACHER</span></span><span class="tk-lab">Teacher ID</span><span class="tk-id">'.e($t['public_id']).'</span>'
-  .'<span class="tk-pass">'.($pw!==null?'<span class="tk-lab">Starter password</span><span class="tk-pw">'.e($pw).'</span>':'<span class="tk-lab">Password</span><span class="tk-pw tk-own">Your own password</span>').'</span></div><img class="tk-kid" src="'.teacher_char((int)$t['id']).'" alt=""></div>'
-  .'<div class="tk-stub"><span class="lc-qr tk-qr" data-qr="'.e($qr).'" aria-hidden="true"></span><span class="tk-scan">'.($key&&$pw!==null?'SCAN TO<br>SIGN IN':'SCAN TO<br>OPEN BULIG').'</span>'.($pw!==null?'<span class="tk-must">Make your own password after you sign in</span>':'').'<span class="tk-no">No. '.str_pad((string)$n,3,'0',STR_PAD_LEFT).'</span></div></article>';
+ $sch=(int)val('SELECT COALESCE(school_id,0) FROM users WHERE id=?',[(int)$t['id']]);$sn=$sch?(string)(val("SELECT COALESCE(NULLIF(name,''),code) FROM schools WHERE id=?",[$sch])?:''):'';
+ return staff_id_card(['school'=>$sch,'name'=>(string)$t['name'],'role'=>'Teacher','place'=>trim($sn.($sn!==''&&$sec!==''?' · ':'').$sec),'id'=>$t['public_id'],'pw'=>$pw,'qr'=>$qr,'pic'=>function_exists('staff_pic')?staff_pic((int)$t['id'],'teacher'):teacher_char((int)$t['id']),'scan'=>$key?'Scan to sign in':'Scan to open BULIG Quest','n'=>$n]);
 }
 
 /** Admin Pass (v172): the administrator's own card. Its QR code only fills in the admin ID on the sign-in page; the
     password and the PIN are always typed, so a lost Admin Pass never signs anyone in. */
 function admin_pass_view(array $u):void{
- $n=0;echo '<div class="pageheading ws-head no-print"><div><span class="eyebrow">PRINT & DOWNLOAD</span><h1>Admin Pass</h1><p class="muted">Scan it on the sign-in page of a phone to fill in your administrator ID. You still type your password and PIN.</p></div><div class="ws-btns"><a class="btn secondary" href="?page=print">'.icon('arrow','flip').'Back</a></div></div>';
- echo '<div class="lc-tools no-print card"><button type="button" class="btn primary" data-lc-print>'.icon('download').'<span data-lc-print-label>Print pass</span></button></div><div class="lc-sheet tk-sheet" data-lc-sheet data-tk-word="pass">';
- foreach(rows("SELECT id,name,public_id FROM users WHERE role='admin' AND active=1 AND id=?",[(int)$u['id']]) as $a){$n++;$qr='?page=login&id='.rawurlencode((string)$a['public_id']);
-  echo '<div class="tk-wrap" data-tk><article class="tk tk-teacher tk-admin"><div class="tk-main"><img class="tk-bgimg" src="assets/images/ticket-bg.webp?v=1" alt="" aria-hidden="true"><div class="tk-band"><img class="tk-logo" src="assets/brand/bulig-gamified.webp" alt="BULIG"><b>ADMIN PASS</b>'.pass_logos((int)$a['id'],'admin').'</div><div class="tk-info"><strong class="tk-name'.tk_name_fit($a['name']).'">'.e($a['name']).'</strong><span class="tk-sec"><span class="tk-lvl">ADMINISTRATOR</span></span><span class="tk-lab">Admin ID</span><span class="tk-id">'.e($a['public_id']).'</span>'
-   .'<span class="tk-pass"><span class="tk-lab">Password and PIN</span><span class="tk-pw tk-own">Type them yourself</span></span></div><img class="tk-kid" src="'.e(char_src(tf_is_male((int)$a['id'])?'admin-male':'admin-female','hello')).'" alt=""></div>'
-   .'<div class="tk-stub"><span class="lc-qr tk-qr" data-qr="'.e($qr).'" aria-hidden="true"></span><span class="tk-scan">SCAN TO<br>FILL IN MY ID</span><span class="tk-no">No. '.str_pad((string)$n,3,'0',STR_PAD_LEFT).'</span></div></article><div class="tk-bar no-print"><label class="tk-sel"><input type="checkbox" data-tk-pick checked> Print</label></div></div>';}
+ $n=0;echo '<div class="pageheading ws-head no-print"><div><span class="eyebrow">PRINT & DOWNLOAD</span><h1>Admin Pass</h1><p class="muted">Scan it on the sign-in page of a phone to fill in your administrator ID. You still type your password.</p></div><div class="ws-btns"><a class="btn secondary" href="?page=print">'.icon('arrow','flip').'Back</a></div></div>';
+ echo '<div class="lc-tools no-print card"><button type="button" class="btn primary" data-lc-print>'.icon('download').'<span data-lc-print-label>Print pass</span></button></div><div class="lc-sheet tk-sheet idc-sheet" data-lc-sheet data-tk-word="pass">';
+ foreach(rows("SELECT id,name,public_id FROM users WHERE role='admin' AND active=1 AND id=?",[(int)$u['id']]) as $a){$n++;$qr=function_exists('staff_qr')?staff_qr((int)$a['id'],(string)$a['public_id']):'?page=login&id='.rawurlencode((string)$a['public_id']);
+  echo '<div class="tk-wrap idc-wrap" data-tk>'.staff_id_card(['school'=>isset($u['active_role'])&&function_exists('role_place_ids')?role_place_ids($u['active_role'],(int)($u['scope_id']??0))[0]:0,'muni'=>isset($u['active_role'])&&function_exists('role_place_ids')?role_place_ids($u['active_role'],(int)($u['scope_id']??0))[1]:0,'name'=>(string)$a['name'],'role'=>function_exists('rbac_ready')&&isset($u['active_role'])&&isset(ROLES[$u['active_role']])?ROLES[$u['active_role']][0]:'Administrator','place'=>function_exists('rbac_scope_name')&&isset($u['active_role'])?rbac_scope_name($u['active_role'],(int)($u['scope_id']??0)):'','id'=>$a['public_id'],'pw'=>null,'qr'=>$qr,'pic'=>function_exists('staff_pic')?staff_pic((int)$a['id'],'admin'):char_src(tf_is_male((int)$a['id'])?'admin-male':'admin-female','hello'),'scan'=>'Scan to sign in','n'=>$n]).'<div class="tk-bar no-print"><label class="tk-sel"><input type="checkbox" data-tk-pick checked> Print</label></div></div>';}
  echo '</div><script src="'.asset_url('qrcode.js').'" defer></script><script src="'.asset_url('cards.js').'" defer></script>';
 }
 
@@ -56,7 +53,7 @@ function new_teacher_overlay(int $tid):string{
  $t=one("SELECT id,name,public_id FROM users WHERE id=? AND role='teacher'",[$tid]);if(!$t||!cards_ready())return '';
  $t['sections']=teacher_sections_label($tid);$info=card_info($tid);$pw=$info['pw']??null;$first=explode(' ',trim((string)$t['name']))[0];
  return '<div class="np-ov" data-np role="dialog" aria-modal="true" aria-labelledby="np-title"><div class="np-box"><button type="button" class="np-x" data-np-close aria-label="Close">'.icon('close').'</button>'
-  .'<div class="np-top"><span class="np-ok">'.icon('check').'</span><div><h2 id="np-title">'.e($first).' is ready!</h2><p class="muted">Give this Teacher Pass to '.e($first).'. One scan of the QR code signs them in, then BULIG asks them to make their own password right away.</p></div></div>'
+  .'<div class="np-top"><span class="np-ok">'.icon('check').'</span><div><h2 id="np-title">'.e($first).' is ready!</h2><p class="muted">Give this Teacher Pass to '.e($first).'. One scan of the QR code signs them in, then BULIG Quest asks them to make their own password right away.</p></div></div>'
   .'<div class="np-ticket">'.teacher_ticket_html($t,$info['key'],$pw,1).'</div>'
   .'<div class="np-facts"><div><span>Teacher ID</span><b>'.e($t['public_id']).'</b></div>'.($pw!==null?'<div><span>Starter password</span><b>'.e($pw).'</b></div>':'').'</div>'
   .'<div class="np-acts"><button type="button" class="btn primary" data-np-print>'.icon('download').'Print this pass</button><button type="button" class="btn secondary" data-np-add>'.icon('user').'Add another teacher</button><a class="btn secondary" href="?page=teacher_cards">'.icon('key').'All Teacher Passes</a><button type="button" class="btn quiet" data-np-close>Done</button></div></div></div>'
@@ -70,7 +67,7 @@ function teacher_needs_018():string{return '<section class="card"><div class="ws
 /** Printable Teacher Passes, and who still uses a starter password. */
 function teacher_cards_view():void{
  $one=(int)($_GET['t']??0);$show=(string)($_GET['show']??'all');$new=isset($_GET['new'])?array_map('intval',array_column($_SESSION['teacher_import_done']??[],'uid')):[];
- echo '<div class="pageheading ws-head no-print"><div><span class="eyebrow">TEACHERS</span><h1>Teacher Passes</h1><p class="muted">Print, cut along the dashed lines and give each teacher their pass. Up to 10 fit on one A4 sheet.</p></div><div class="ws-btns"><a class="btn secondary" href="?page=accounts">'.icon('arrow','flip').'Back to teachers</a></div></div>';
+ echo '<div class="pageheading ws-head no-print"><div><span class="eyebrow">TEACHERS</span><h1>Teacher Passes</h1><p class="muted">Print, cut along the dashed lines and give each teacher their pass. Up to '.idc_per()['s'].' fit on one A4 sheet.</p></div><div class="ws-btns"><a class="btn secondary" href="?page=accounts">'.icon('arrow','flip').'Back to teachers</a></div></div>';
  if(!cards_ready()){echo teacher_needs_018();return;}
  $starter=teacher_starter_ids();$logins=admin_last_logins();
  $all=rows("SELECT id,name,public_id FROM users u WHERE role='teacher' AND active=1".school_users_sql()." ORDER BY name");echo school_filter_bar('teacher_cards');
@@ -79,12 +76,13 @@ function teacher_cards_view():void{
  echo '<label class="lc-opt"><input type="checkbox" data-lc-toggle="lc-hide-qr" checked> QR code</label><label class="lc-opt"><input type="checkbox" data-lc-toggle="lc-hide-pass" checked> Starter password</label><button type="button" class="btn primary" data-lc-print>'.icon('download').'<span data-lc-print-label>Print passes</span></button></div>';
  if(!$list){echo '<section class="empty no-print">'.icon('people').'<h2>No teachers here.</h2><p>'.($show==='starter'?'Every teacher has made their own password.':'Add teachers on the Teachers page, then come back to print their passes.').'</p></section>';}
  else{
-  echo '<p class="lc-note no-print">The first scan signs the teacher in, and BULIG asks them to make their own password. After that, the QR code only fills in the Teacher ID. Lost a pass? Use “New starter password”: the old password and QR code stop working.</p>';
+  if(function_exists('id_design_picker'))echo id_design_picker('teacher_cards');
+  echo '<p class="lc-note no-print">The QR code signs the teacher in, even after they make their own password. Lost a card? Use “New starter password”: the old password and the old QR code stop working.</p>';
   echo '<div class="lc-pick no-print card"><span class="lc-count" data-tk-count>'.count($list).' of '.count($list).' passes selected</span><button type="button" class="btn secondary" data-tk-all>Select all</button><button type="button" class="btn secondary" data-tk-none>Select none</button>'
-   .'<span class="lc-size">Pass size<span class="st-seg" role="radiogroup" aria-label="Pass size"><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="s">Small<small>21 per page</small></button><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="m">Medium<small>10 per page</small></button><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="l">Large<small>8 per page</small></button></span></span>'.tk_save_button().'</div>';
-  echo '<div class="lc-sheet tk-sheet" data-lc-sheet data-tk-word="pass">';$n=0;
+   .'<span class="lc-size">Pass size<span class="st-seg" role="radiogroup" aria-label="Pass size"><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="s">Small<small>'.idc_per()['s'].' per page</small></button><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="m">Medium<small>'.idc_per()['m'].' per page</small></button><button type="button" class="st-seg-b" role="radio" aria-checked="false" data-tk-size="l">Large<small>'.idc_per()['l'].' per page</small></button></span></span>'.tk_save_button().'</div>';
+  echo '<div class="lc-sheet tk-sheet idc-sheet" data-lc-sheet data-tk-word="pass" data-tk-per="'.e(json_encode(idc_per())).'">';$n=0;
   foreach($list as $t){$n++;$tid=(int)$t['id'];$t['sections']=teacher_sections_label($tid);$info=card_info($tid);
-   echo '<div class="tk-wrap" data-tk>'.teacher_ticket_html($t,$info['key'],$info['pw'],$n).'<div class="tk-bar no-print"><label class="tk-sel"><input type="checkbox" data-tk-pick checked> Print</label>'
+   echo '<div class="tk-wrap idc-wrap" data-tk>'.teacher_ticket_html($t,$info['key'],$info['pw'],$n).'<div class="tk-bar no-print"><label class="tk-sel"><input type="checkbox" data-tk-pick checked> Print</label>'
     .'<form method="post" class="tk-new">'.csrf_field().'<input type="hidden" name="action" value="admin_teacher_starter"><input type="hidden" name="id" value="'.$tid.'"><input type="hidden" name="back" value="cards"><button class="btn quiet" data-confirm="Make a new starter password for '.e($t['name']).'? Their old password and QR code stop working, and they make a new password at the next sign-in.">'.icon('replay').'New starter password</button></form></div></div>';}
   echo '</div>';
  }
@@ -119,11 +117,11 @@ function teacher_import_check(array $rows):array{
   if(!$sex)$err($sexRaw===''?'Sex is missing (M or F).':'Sex must be M or F.');
   $grade=$get('grade');$grade=$grade!==''?(int)preg_replace('/\D/','',$grade):0;$sec=$get('section');
   if($sec!==''){
-   if($grade>=1&&$grade<=6){$row['grade']=$grade;$row['section']=mb_substr(import_name_case($sec),0,80);$k=mb_strtolower($row['section']).'|'.$grade;if(isset($taken[$k]))$row['notes'][]='Another teacher ('.$taken[$k].') already has Grade '.$grade.' – '.$row['section'].'.';}
-   else $err('Add a Grade from 1 to 6 for the section, or leave Section blank.');
+   if(grade_ok($grade)){$row['grade']=$grade;$row['section']=mb_substr(import_name_case($sec),0,80);$k=mb_strtolower($row['section']).'|'.$grade;if(isset($taken[$k]))$row['notes'][]='Another teacher ('.$taken[$k].') already has Grade '.$grade.' – '.$row['section'].'.';}
+   else $err('Add a Grade from 1 to 10 for the section, or leave Section blank.');
   }elseif($grade)$row['notes'][]='Grade without a Section is left out.';
   if($row['status']==='ok'){$k=ck_name_key($name);
-   if(isset($have[$k])){$row['status']='skip';$row['notes']=['Already in BULIG ('.$have[$k].').'];}
+   if(isset($have[$k])){$row['status']='skip';$row['notes']=['Already in BULIG Quest ('.$have[$k].').'];}
    elseif(isset($seen[$k]))$err('Same name as line '.$seen[$k].' in this file.');
    $seen[$k]=$row['line'];}
   $out[]=$row;
@@ -134,7 +132,7 @@ function teacher_import_check(array $rows):array{
 
 function teacher_import_view():void{
  $p=$_SESSION['teacher_import']??null;$done=$_SESSION['teacher_import_done']??null;$step=(string)($_GET['step']??'');
- admin_heading('TEACHERS · ADD MANY','Add the whole team at once.','Upload a list from Excel. BULIG makes every Teacher ID and starter password.','<a class="btn secondary" href="?page=accounts">'.icon('arrow','flip').'Back to teachers</a>');
+ admin_heading('TEACHERS · ADD MANY','Add the whole team at once.','Upload a list from Excel. BULIG Quest makes every Teacher ID and starter password.','<a class="btn secondary" href="?page=accounts">'.icon('arrow','flip').'Back to teachers</a>');
  if(!cards_ready()){echo teacher_needs_018();return;}
  echo '<section class="card import-card" id="import">';
  if($step==='check'&&$p){
@@ -158,28 +156,28 @@ function teacher_import_view():void{
  echo '<nav class="bk-tabs" aria-label="How to add the teachers">'.$tab('type','edit','Type the list').$tab('file','excel','Upload a file').'</nav>';
  if($how==='type'){echo teacher_typed_grid().'</section>'.names_script();return;}
  echo ''
-  .'<ol class="import-steps"><li>Open the template in Excel. Fill in <strong>Last name</strong>, <strong>First name</strong>, <strong>Middle name</strong>, <strong>Extension</strong> (Jr., Sr., II … or blank) and <strong>Sex</strong> (M or F). <strong>Grade</strong> and <strong>Section</strong> are optional: BULIG adds that section for the teacher.</li><li>Upload the .xlsx or .csv file. Nothing is saved yet. You will see every row first.</li><li>Press <strong>Create accounts</strong>, then print the Teacher Passes.</li></ol>'
+  .'<ol class="import-steps"><li>Open the template in Excel. Fill in <strong>Last name</strong>, <strong>First name</strong>, <strong>Middle name</strong>, <strong>Extension</strong> (Jr., Sr., II … or blank) and <strong>Sex</strong> (M or F). <strong>Grade</strong> and <strong>Section</strong> are optional: BULIG Quest adds that section for the teacher.</li><li>Upload the .xlsx or .csv file. Nothing is saved yet. You will see every row first.</li><li>Press <strong>Create accounts</strong>, then print the Teacher Passes.</li></ol>'
   .'<div class="tablewrap import-preview tc-sample"><table><thead><tr><th>Last name</th><th>First name</th><th>Middle name</th><th>Extension <small>optional</small></th><th>Sex</th><th>Grade <small>optional</small></th><th>Section <small>optional</small></th></tr></thead><tbody><tr class="tc-what"><td>Family name</td><td>Given name</td><td>Middle name</td><td>Jr., Sr., II or blank</td><td>M or F</td><td>1 to 6</td><td>Section name</td></tr></tbody></table></div>'
   .'<form method="post" enctype="multipart/form-data" class="formgrid import-form">'.csrf_field().'<input type="hidden" name="action" value="timport_preview"><input type="hidden" name="MAX_FILE_SIZE" value="2097152"><label class="import-file">Teacher list file (.xlsx, .xls or .csv)<input type="file" name="teacher_list" accept=".csv,.xlsx,.xls,.txt,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>'
-  .'<div class="formend"><small>Up to '.IMPORT_MAX_ROWS.' teachers, 2 MB. Teachers already in BULIG (same name) are skipped.</small><button class="btn primary">'.icon('check').'Check the list</button></div></form></section>';
+  .'<div class="formend"><small>Up to '.IMPORT_MAX_ROWS.' teachers, 2 MB. Teachers already in BULIG Quest (same name) are skipped.</small><button class="btn primary">'.icon('check').'Check the list</button></div></form></section>';
 }
 /** "Type the list" for teachers: one row per teacher, like the pupils' list. Enter goes to the next teacher; assets/names.js
    checks each row while typing. Rows that need fixing come back here with the server's note (nothing is saved until every row is right). */
 function teacher_typed_grid():string{
  $back=$_SESSION['teacher_typed']??null;unset($_SESSION['teacher_typed']);$rows=$back['rows']??[];$notes=$back['notes']??[];
  $h='<form method="post" class="bk-form" data-bk data-who="teacher" data-mode="one">'.csrf_field().'<input type="hidden" name="action" value="timport_typed">'
-  .'<div class="bk-top">'.school_pick_field('School of these teachers',(int)($back['school']??0)).'</div><p class="sx-hint">Grade and Section are optional: BULIG adds that section for the teacher. Each teacher gets a Teacher ID and a starter password.</p>';
+  .'<div class="bk-top">'.school_pick_field('School of these teachers',(int)($back['school']??0)).'</div><p class="sx-hint">Grade and Section are optional: BULIG Quest adds that section for the teacher. Each teacher gets a Teacher ID and a starter password.</p>';
  $h.='<div class="bk-gridwrap"><table class="bk-grid bk-tgrid"><thead><tr><th>#</th><th>Last name</th><th>First name</th><th>Middle name</th><th class="c-ext">Ext.</th><th class="c-sex">Sex</th><th class="c-gr">Grade <small>optional</small></th><th class="c-tsec">Section <small>optional</small></th><th class="c-st"><span class="sr-only">Check</span></th></tr></thead><tbody data-bk-body>';
  for($i=0,$n=max(10,count($rows));$i<$n;$i++)$h.=teacher_typed_row($i,$rows[$i]??[],$notes[$i]??'');
  $h.='</tbody></table></div><template data-bk-tpl>'.teacher_typed_row(-1,[],'').'</template>';
- return $h.'<div class="bk-foot"><small>Press <b>Enter</b> for the next teacher. Empty rows are skipped. Teachers already in BULIG (same name) are left out. <span data-bk-count aria-live="polite"></span></small><span class="bk-btns"><button type="button" class="btn secondary" data-bk-more>+ 10 more rows</button><button class="btn primary" data-bk-go>'.icon('check').'<span data-bk-label>Create teacher accounts</span></button></span></div></form>';
+ return $h.'<div class="bk-foot"><small>Press <b>Enter</b> for the next teacher. Empty rows are skipped. Teachers already in BULIG Quest (same name) are left out. <span data-bk-count aria-live="polite"></span></small><span class="bk-btns"><button type="button" class="btn secondary" data-bk-more>+ 10 more rows</button><button class="btn primary" data-bk-go>'.icon('check').'<span data-bk-label>Create teacher accounts</span></button></span></div></form>';
 }
 function teacher_typed_row(int $i,array $r,string $note):string{
  $n=$i<0?'__':(string)$i;$v=fn($k)=>e((string)($r[$k]??''));$ext=(string)($r[3]??'');$sex=strtoupper((string)($r[4]??''));$gr=(int)($r[5]??0);
  $in=fn($k,$col,$lab,$extra='')=>'<td data-l="'.$lab.'"><input name="t['.$col.']['.$n.']" value="'.$v($k).'" maxlength="60" autocomplete="off" aria-label="'.$lab.', teacher '.($i<0?'':$i+1).'"'.$extra.'></td>';
  $o='<option value="">—</option>';foreach(NAME_EXTS as $x)$o.='<option value="'.$x.'"'.(name_ext_norm($ext)===$x?' selected':'').'>'.$x.'</option>';
  $mf='';foreach(['M'=>'Male','F'=>'Female'] as $k=>$t)$mf.='<label><input type="radio" name="t[sex]['.$n.']" value="'.$k.'"'.(in_array($sex,[$k,strtoupper($t)],true)?' checked':'').' aria-label="'.$t.'"><b>'.$k.'</b></label>';
- $g='<option value="">—</option>';for($x=1;$x<=6;$x++)$g.='<option value="'.$x.'"'.($gr===$x?' selected':'').'>Grade '.$x.'</option>';
+ $g='<option value="">—</option>'.grade_options((int)$gr,$GLOBALS['bulig_add_grades']??null);
  return '<tr data-bk-row'.($note!==''?' class="err"':'').'><td data-bk-n>'.($i<0?'':$i+1).'</td>'.$in(0,'last','Last name',$i===0?' placeholder="Type here…"':'').$in(1,'first','First name').$in(2,'middle','Middle name')
   .'<td class="c-ext" data-l="Ext."><select name="t[ext]['.$n.']" aria-label="Extension">'.$o.'</select></td><td class="c-sex" data-l="Sex"><span class="bk-sex">'.$mf.'</span></td>'
   .'<td class="c-gr" data-l="Grade (optional)"><select name="t[grade]['.$n.']" aria-label="Grade">'.$g.'</select></td>'.$in(6,'section','Section (optional)').'<td class="c-st" data-bk-st>'.($note!==''?'<span class="bad">'.e($note).'</span>':'').'</td></tr>';
@@ -198,7 +196,7 @@ function teacher_import_create(array $rows,string $file):never{
  }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
  unset($_SESSION['teacher_import']);$_SESSION['teacher_import_done']=$done;
  $skip=count(array_filter($rows,fn($r)=>$r['status']==='skip'));
- flash(count($done).' teacher account'.(count($done)===1?'':'s').' made.'.($skip?' '.$skip.' already in BULIG '.($skip===1?'was':'were').' left out.':'').' Print their Teacher Passes.');go('?page=teacher_import&step=done');
+ flash(count($done).' teacher account'.(count($done)===1?'':'s').' made.'.($skip?' '.$skip.' already in BULIG Quest '.($skip===1?'was':'were').' left out.':'').' Print their Teacher Passes.');go('?page=teacher_import&step=done');
 }
 
 function teacher_import_download(string $page):never{
@@ -217,7 +215,7 @@ function teacher_first_password_view(array $u):void{
  $eye=fn($id)=>str_replace('data-password="password"','data-password="'.$id.'"',login_eye_button());
  echo login_shell_open(false,'teacher');notice();
  echo '<div class="login-top"><span class="tp-lock">'.icon('lock').'ONE MORE STEP</span><form method="post" class="tp-out">'.csrf_field().'<input type="hidden" name="action" value="logout"><button type="submit" class="admin-pill">'.icon('logout').'Sign out</button></form></div>'
-  .'<img class="tp-who" src="'.teacher_char((int)$u['id']).'" alt=""><h2>Welcome to BULIG, <br>'.e($first).'!</h2><p class="muted tp-why">Before you start, make your own password. Only you will know it.</p>';
+  .'<img class="tp-who" src="'.teacher_char((int)$u['id']).'" alt=""><h2>Welcome to BULIG Quest, <br>'.e($first).'!</h2><p class="muted tp-why">Before you start, make your own password. Only you will know it.</p>';
  if($err!=='')echo '<div class="pin-error" role="alert">'.icon('alert').'<span>'.e($err).'</span></div>';
  echo '<form method="post" class="stack" data-tp-form>'.csrf_field().'<input type="hidden" name="action" value="first_password">'
   .'<label>New password<span class="password-field"><input id="tp-new" name="new_password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Letters and numbers">'.$eye('tp-new').'</span></label>'
@@ -238,7 +236,7 @@ function teacher_account_action(string $action):never{
   if($new!==(string)($_POST['confirm_password']??''))$back('The two passwords are not the same. Type them again.');
   if(password_verify($new,(string)$u['password_hash']))$back('Make a new password. The starter password cannot be used again.');
   q('UPDATE users SET password_hash=? WHERE id=?',[password_hash($new,PASSWORD_DEFAULT),$u['id']]);card_forget_starter((int)$u['id']);saved_login_clear((int)$u['id']);
-  session_regenerate_id(true);$_SESSION['teacher_welcome']=1;audit('first_password','teacher');flash('Your password is saved. Welcome to BULIG!');go('?page=dashboard');
+  session_regenerate_id(true);$_SESSION['teacher_welcome']=1;audit('first_password','teacher');flash('Your password is saved. Welcome to BULIG Quest!');go('?page=dashboard');
  }
  $u=require_role('admin');
  if($action==='admin_teacher_starter'){

@@ -119,12 +119,12 @@ const TF_TOP_PERIODS=['all'=>'All time','month'=>'This month','week'=>'This week
 function tf_top_rows(array $ids,int $level=0,string $period='all'):array{
  if(!$ids)return [];$since=['month'=>date('Y-m-01 00:00:00'),'week'=>date('Y-m-d 00:00:00',strtotime('monday this week'))][$period]??null;
  $w=($level?' AND m.level_id='.$level:'').($since?' AND c.submitted_at>=?':'');
- return rows('SELECT u.id,u.name,u.avatar_path,u.role,pa.level_id,ROUND(100*SUM(c.score)/SUM(c.max_score)) pct,COUNT(*) done,
+ return rows('SELECT u.id,u.name,u.avatar_path,u.role,pa.level_id,ROUND(100*SUM(c.score)/SUM(c.max_score)) pct,COUNT(*) done,ROUND(100*SUM(c.score)/SUM(c.max_score)*COUNT(*)/(COUNT(*)+5)) rs,
    (SELECT COALESCE(SUM(x.amount),0) FROM xp_transactions x WHERE x.pupil_id=u.id) xp
   FROM activity_completion c JOIN users u ON u.id=c.pupil_id AND u.active=1 LEFT JOIN pupil_level_assignments pa ON pa.pupil_id=u.id
   JOIN activities ac ON ac.id=c.activity_id JOIN lessons l ON l.id=ac.lesson_id JOIN modules m ON m.id=l.module_id
   WHERE c.pupil_id IN('.tf_in($ids).") AND c.status IN ('completed','approved') AND c.max_score>0".$w."
-  GROUP BY u.id,u.name,u.avatar_path,u.role,pa.level_id ORDER BY pct DESC,done DESC,xp DESC,u.name LIMIT 10",$since?[$since]:[]);
+  GROUP BY u.id,u.name,u.avatar_path,u.role,pa.level_id ORDER BY rs DESC,pct DESC,done DESC,xp DESC,u.name LIMIT 10   /* v213 rank score: average x activities/(activities+5) */",$since?[$since]:[]);
 }
 /** The filter row: level and period, keeping the grade and section chosen above. */
 function tf_top_filter(int $level,string $period):string{
@@ -140,15 +140,15 @@ function tf_top_filter(int $level,string $period):string{
 function tf_leaderboard_view(array $u):void{
  [$grade,$sid]=teacher_class_selection($u);$tid=(int)$u['id'];
  $ids=array_map('intval',array_column(rows('SELECT u.id FROM users u JOIN pupils p ON p.user_id=u.id JOIN teacher_pupils t ON t.pupil_id=u.id WHERE t.teacher_id=? AND p.grade_level=? AND (?=0 OR u.id IN(SELECT pupil_id FROM pupil_sections WHERE section_id=?))',[$tid,$grade,$sid,$sid]),'id'));
- echo '<div class="pageheading"><div><span class="eyebrow">MY CLASS</span><h1>Leaderboard</h1><p class="muted">The top 10 pupils of your class by BULIG’s average score. Choose a level, or all levels.</p></div></div>';
+ echo '<div class="pageheading"><div><span class="eyebrow">MY CLASS</span><h1>Leaderboard</h1><p class="muted">The top 10 pupils of your class by BULIG Quest’s average score. Choose a level, or all levels.</p></div></div>';
  section_filter($u,'leaderboard',$sid,$grade);$sn=$sid?(string)val('SELECT name FROM sections WHERE id=?',[$sid]):'';
  echo $ids?tf_leaderboard($ids,'Grade '.$grade.($sn!==''?' · '.$sn:'')):'<section class="card"><p class="muted">No pupils in this class yet. <a href="?page=accounts">Add pupils</a></p></section>';
 }
 function tf_leaderboard(array $ids,string $label=''):string{
  $level=max(0,(int)($_GET['lb_level']??0));$period=isset(TF_TOP_PERIODS[$_GET['lb_period']??''])?(string)$_GET['lb_period']:'all';
  $rows=tf_top_rows($ids,$level,$period);$label=implode(' · ',array_filter([$label,$level?level_label($level):'All levels',$period!=='all'?TF_TOP_PERIODS[$period]:'']));
- $h='<section class="card tf-top" id="tf-top"><div class="section-heading"><h2>'.icon('star').'Top 10 pupils</h2><small>By BULIG’s average score</small></div>'.tf_top_filter($level,$period);
- if(!$rows)return $h.'<p class="muted">'.($level||$period!=='all'?'No checked activities here yet. Choose another level or time.':'The board fills in when pupils finish activities that BULIG checks.').'</p></section>';
+ $h='<section class="card tf-top" id="tf-top"><div class="section-heading"><h2>'.icon('star').'Top 10 pupils</h2><small>By score and activities finished: the more you finish and the better you answer, the higher you go</small></div>'.tf_top_filter($level,$period);
+ if(!$rows)return $h.'<p class="muted">'.($level||$period!=='all'?'No checked activities here yet. Choose another level or time.':'The board fills in when pupils finish activities that BULIG Quest checks.').'</p></section>';
  $h.='<div class="lb-tools"><button type="button" class="btn secondary" data-lb-save>'.icon('download').'Save as picture</button><button type="button" class="btn secondary" data-lb-print>'.icon('print').'Print</button></div>';
  $h.='<div class="lb-art" id="lb-art">'.tf_leaderboard_svg($rows,$label).'</div><ol class="lb-list">';
  foreach($rows as $i=>$r){$n=$i+1;
@@ -218,7 +218,7 @@ function tf_leaderboard_svg(array $rows,string $label):string{
  $g.='<rect x="430" y="118" width="10" height="70" fill="#8a5527"/><rect x="760" y="118" width="10" height="70" fill="#8a5527"/>'
   .'<rect x="320" y="16" width="560" height="112" rx="18" fill="#fff8e8" stroke="#b08a4e" stroke-width="4"/><text x="600" y="70" text-anchor="middle" font-size="44" font-weight="800" fill="#17633a" letter-spacing="1">TOP 10 PUPILS</text>'
   .'<text x="600" y="104" text-anchor="middle" font-size="16" font-weight="700" fill="#6b5a45">'.$x($cut($sub,64)).'</text>'
-  .'<image href="assets/brand/bulig-gamified.webp" x="1000" y="12" width="182" height="76" preserveAspectRatio="xMidYMid meet"/>';
+  .'<image href="assets/brand/bulig-quest.webp" x="1000" y="12" width="182" height="76" preserveAspectRatio="xMidYMid meet"/>';
  /* scenery around the podium and the list */
  $g.=$pine(48,330,.85).$tree(660,300,.62,'#6fcf7b').$pine(40,470,.7).$books(668,420).$bush(664,560);
  $fl=['#ff8fab','#9ad0ff','#ffd23f','#c3a2ff','#ff9f5a'];
@@ -251,6 +251,6 @@ function tf_leaderboard_svg(array $rows,string $label):string{
    .'<text x="1140" y="'.($y+36).'" text-anchor="end" font-size="24" font-weight="900" fill="#17633a">'.(int)$r['pct'].'%</text>';$y+=62;}
  /* Toby the Trailblazer with his flag, like on the ladder */
  $g.='<image href="'.$x(friend_img('toby','flag')).'" x="0" y="560" width="128" height="230" preserveAspectRatio="xMidYMax meet"/>'
-  .'<text x="600" y="812" text-anchor="middle" font-size="14" font-weight="700" fill="#17633a">BULIG · Building Up Literacy, Inspiring Growth</text>';
+  .'<text x="600" y="812" text-anchor="middle" font-size="14" font-weight="700" fill="#17633a">BULIG Quest · Read, Play, Grow</text>';
  return $g.'</svg>';
 }

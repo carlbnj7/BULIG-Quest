@@ -29,11 +29,11 @@
    if(t.hasAttribute('data-mode-toggle'))set(isDark()?'light':'dark',t);else set(t.getAttribute('data-mode-set'),t);});});
  window.buligMode={get:function(){return mode;},set:set};
 })();
-/* Liquid Glass (v130): see-through menus and buttons. "lg-lite" keeps the solid look on slow phones (2 GB memory or less),
+/* Liquid Glass (v130): see-through menus and buttons. "lg-lite" keeps the solid look on slow phones (4 GB memory or less: most school phones),
    when the device asks for less transparency, or when the pupil turns Glass look off in Settings. */
 (function(){
  var d=document.documentElement,g=null;try{g=localStorage.getItem('bulig-glass');}catch(e){}
- var slow=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2);
+ var slow=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2);
  var less=window.matchMedia&&matchMedia('(prefers-reduced-transparency: reduce)').matches;
  if(g==='off'||(g!=='on'&&(slow||less)))d.classList.add('lg-lite');
 })();
@@ -77,5 +77,5 @@
 /* v204: Bigger text (a11y-big) and Easy-read letters (a11y-easy), chosen in Settings; kept on this device. */
 (function(){
  var d=document.documentElement,a='';try{a=localStorage.getItem('bulig-a11y')||'';}catch(e){}
- if(/big/.test(a))d.classList.add('a11y-big');if(/easy/.test(a))d.classList.add('a11y-easy');
+ ['big','easy','soft','still','noconf'].forEach(function(k){if(new RegExp('(^| )'+k+'( |$)').test(a))d.classList.add('a11y-'+k);});
 })();

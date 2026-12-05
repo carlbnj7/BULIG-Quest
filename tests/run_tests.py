@@ -17,7 +17,7 @@ It never touches the live database. Settings (environment variables, all optiona
   BULIG_TEST_PORT     web port for the test server (default 8099)
 Needs: PHP 8 command line, the mysql command line client, Python 3 (standard library only).
 """
-import csv, glob, http.cookiejar, io, json, os, re, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, glob, html, http.cookiejar, io, json, os, re, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -168,7 +168,26 @@ class Client:
 
     def login(self, role, public_id, password):
         tok = self.token(f'?page=login&role={role}&form=1&confirm=1')
-        return self.req('index.php', {'action': 'login', 'role': role, 'public_id': public_id, 'password': password, 'csrf': tok})
+        return self.secret_code(self.req('index.php', {'action': 'login', 'role': role, 'public_id': public_id, 'password': password, 'csrf': tok}))
+
+    SECRET = '4826'
+
+    def secret_code(self, resp):
+        """v219 every account types a Secret Code after the password: make it the first time, then type it."""
+        status, url, text = resp
+        for _ in range(4):
+            if 'code=1' not in url:
+                break
+            tok = (re.search(r'name="csrf" value="([0-9a-f]+)"', text) or [None, ''])[1]
+            if 'value="sc_go"' in text:
+                status, url, text = self.req('index.php', {'action': 'sc_go', 'csrf': tok})
+            elif 'value="sc_create"' in text:
+                status, url, text = self.req('index.php', {'action': 'sc_create', 'pin': self.SECRET, 'csrf': tok})
+            elif 'value="sc_enter"' in text:
+                status, url, text = self.req('index.php', {'action': 'sc_enter', 'pin': self.SECRET, 'csrf': tok})
+            else:
+                break
+        return status, url, text
 
 
 def page_ok(c, path, label, signed_in=True):
@@ -192,6 +211,7 @@ def wait_for_server():
 def test_app():
     section('3. Test accounts')
     acc = php_cli('seed.php')
+    Client.SECRET = acc['admin']['pin']   # v219 one Secret Code for every test account (the admin already has it)
     check('Test admin, teacher and two pupils were added', acc.get('pupil1', {}).get('uid'))
     log = open(LOG, 'w')
     server = subprocess.Popen(['php', '-d', 'display_errors=1', '-d', 'error_reporting=-1', '-d', 'log_errors=1', '-d', 'opcache.enable=0',
@@ -236,7 +256,19 @@ def run_pages(acc):
     _, url, text = Client().login('auto', acc['teacher']['id'], acc['teacher']['pw'])
     check('One form: BULIG knows a teacher from the ID', 'dashboard' in url and 'role-teacher' in text, url)
     _, url, text = Client().login('auto', acc['admin']['id'], acc['admin']['pw'])
-    check('One form: BULIG knows the administrator from the ID and asks for the PIN', 'data-pin-form' in text, url)
+    check('One form: BULIG knows the administrator from the ID and signs them in after the PIN popup (v219)', 'data-pin-form' not in text and 'page=dashboard' in url, url)
+    check('The administrator gets the welcome screen with an admin character after signing in', 'data-hello' in text and 'hello-admin' in text and 'admin-' in text)
+    # v219 Secret Code: every account types a 4-number code after the password, in a popup on the sign-in page
+    sc = Client(); tok = sc.token('?page=login')
+    _, url, text = sc.req('index.php', {'action': 'login', 'role': 'auto', 'public_id': acc['teacher']['id'], 'password': acc['teacher']['pw'], 'csrf': tok})
+    check('Secret Code: after the password the sign-in page shows the code popup, not a separate page (v219)', 'code=1' in url and 'sc-shade' in text and 'name="public_id"' in text, url)
+    tok = re.search(r'name="csrf" value="([0-9a-f]+)"', text).group(1)
+    _, url, text = sc.req('index.php', {'action': 'sc_enter', 'pin': '1357', 'csrf': tok})
+    check('Secret Code: a wrong code is refused and says how many tries are left', 'code=1' in url and 'more tries' in text and 'role-teacher' not in text, url)
+    _, url, text = sc.secret_code((200, url, text))
+    check('Secret Code: the right code signs the teacher in', 'dashboard' in url and 'role-teacher' in text, url)
+    r = php_cli('probe.php', 'sc_rules', 0)
+    check('Secret Code rules: 0000, the same number 4 times and 1234 are refused; 4826 is fine', r.get('bad') == [False] * len(r.get('bad', [])) and r.get('good') is True, str(r))
     r = php_cli('probe.php', 'tries', 0)
     check('Each wrong try takes away a third of the card (1 wrong try: 0.67, 2: 0.33, 3: 0)', r.get('ok') and r.get('pts') == [1, 0.67, 0.33, 0], str(r))
     r = php_cli('probe.php', 'level3ab', 0)
@@ -322,7 +354,7 @@ def run_pages(acc):
     status, url, _ = t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
     if check('Teacher can sign in', 'dashboard' in url, url):
         uid = acc['pupil1']['uid']
-        for pg in ('dashboard', 'manage', 'accounts', 'progress', 'review', 'sections', 'class_demo', 'notifications', 'cards',
+        for pg in ('dashboard', 'manage', 'accounts', 'progress', 'review', 'sections', 'studio_test', 'notifications', 'cards',
                    'qcheck', 'guide', 'profile', f'pupil&id={uid}', f'report&id={uid}', f'report_card&id={uid}', 'certificates&level=1',
                    'print', 'moved', 'rcheck', 'rcheck_rules', 'rcheck_print', f'pupil&id={uid}&tab=answers', f'pupil&id={uid}&tab=rcheck',
                    f'pupil&id={uid}&tab=badges', f'pupil&id={uid}&tab=account', 'progress&section=0&level=1', 'dashboard&lb_level=2&lb_period=week'):
@@ -332,7 +364,34 @@ def run_pages(acc):
               all(g in text for g in ('>MY CLASS<', '>TEACHING<', '>PRINT<')) and 'data-find-input' in text and 'needs you today' in text.lower())
         check('Teacher Home shows the Top 10 pupils', 'top 10 pupils' in text.lower() and 'id="tf-top"' in text)
         check('Nothing waits for the teacher: no "Check answers", BULIG checks every answer, Class results in the menu',
-              'Check answers' not in text and 'Answers to check' not in text and 'BULIG checks every answer' in text and 'href="?page=qcheck"' in text)
+              'Check answers' not in text and 'Answers to check' not in text and 'BULIG Quest checks every answer' in text and 'href="?page=qcheck"' in text)
+        qs, _, qt = t.req('?page=print')
+        check('Print centre has Parent progress cards (v216)', qs == 200 and 'id="pc-parent"' in qt and 'parent_cards' in qt, f'status {qs}')
+        qs, _, qt = t.req(f"?page=parent_cards&id={acc['pupil1']['uid']}")
+        m = re.search(r'data-qr="([^"]+)"', qt)
+        check('A parent card shows the pupil’s progress and a QR code for the family (v216)', qs == 200 and 'fc-card' in qt and m and 'page=family' in m.group(1) and not PHP_ERROR.search(qt), f'status {qs}')
+        if m:
+            k = html.unescape(m.group(1)).split('k=')[1]
+            fs, _, ft = Client().req('?page=family&k=' + k)
+            check('The family page opens without signing in and shows only progress (v216)', fs == 200 and 'fc-card' in ft and 'Sign out' not in ft and not PHP_ERROR.search(ft), f'status {fs}')
+            fs, _, _ = Client().req('?page=family&k=' + k[:-1] + ('0' if k[-1] != '0' else '1'))
+            check('A wrong family link is not accepted (v216)', fs == 404, f'status {fs}')
+        ws, _, wt = t.req('?page=week_plan')
+        check('Week plan opens for the teacher with a lesson for each day (v216)', ws == 200 and 'week_plan_save' in wt and 'name="day[5]"' in wt and not PHP_ERROR.search(wt), f'status {ws}')
+        ws, _, wt = t.req('?page=groups')
+        check('Reading groups page opens (v216)', ws == 200 and 'group_save' in wt and not PHP_ERROR.search(wt), f'status {ws}')
+        ws, url, wt = t.req('index.php', {'action': 'group_save', 'csrf': t.token('?page=groups'), 'name': 'Test buddies', 'pupils[]': acc['pupil1']['uid']})
+        check('A teacher can make a reading group with a pupil (v216)', 'Test buddies' in wt and 'gr-card' in wt, wt[:200])
+        ws, url, wt = t.req('index.php', {'action': 'pupil_note_add', 'csrf': t.token(f"?page=pupil&id={acc['pupil1']['uid']}"), 'pupil': acc['pupil1']['uid'], 'note': 'Needs glasses'})
+        check('A teacher can keep a private note on a pupil (v216)', 'Needs glasses' in wt and 'my-notes' in wt, wt[:200])
+        gstatus, _, gtext = t.req('?page=growth')
+        check('Reading growth: the teacher sees each pupil, the four averages and Print / Excel (v216)', gstatus == 200 and 'rg-kpis' in gtext and 'rg-t' in gtext and 'growth_print' in gtext and 'growth_csv' in gtext and not PHP_ERROR.search(gtext), f'status {gstatus}')
+        gstatus, _, gtext = t.req('?page=growth_print')
+        check('Reading growth prints on an A4 page with signature lines (v216)', gstatus == 200 and 'Reading Growth Report' in gtext and 'sd-signs' in gtext and not PHP_ERROR.search(gtext), f'status {gstatus}')
+        gstatus, _, gtext = t.req('?page=growth_csv')
+        check('Reading growth downloads for Excel (v216)', gstatus == 200 and 'WPM first' in gtext and 'Pre-test %' in gtext, gtext[:200])
+        gstatus, _, gtext = t.req(f"?page=pupil&id={acc['pupil1']['uid']}&tab=growth")
+        check('One pupil’s reading growth shows in My pupils › pupil (v216)', gstatus == 200 and 'rg-two' in gtext and not PHP_ERROR.search(gtext), f'status {gstatus}')
         _, url, _ = t.req(f"?page=review&pupil={acc['pupil1']['uid']}")
         check('Old "Check answers" links open the pupil’s Answers and scores', f"page=pupil&id={acc['pupil1']['uid']}&tab=answers" in url, url)
         _, _, ans = t.req(f"?page=pupil&id={acc['pupil1']['uid']}&tab=answers")
@@ -370,37 +429,58 @@ def run_pages(acc):
 
     section('8. Admin (with PIN)')
     a = Client()
-    a.login('admin', acc['admin']['id'], acc['admin']['pw'])
-    tok = a.token('?page=login&role=admin&confirm=1')
-    status, url, _ = a.req('index.php', {'action': 'admin_pin', 'pin': acc['admin']['pin'], 'csrf': tok})
-    if check('Admin can sign in with password and PIN', 'dashboard' in url, url):
+    status, url, _ = a.login('admin', acc['admin']['id'], acc['admin']['pw'])
+    if check('Admin can sign in with password and PIN (the Secret Code popup, v219)', 'dashboard' in url, url):
         for pg in ('dashboard', 'accounts', 'reports', 'activity_log', 'checkup', 'settings', 'teacher_cards',
                    'teacher_import', 'guide', 'profile', 'notifications', 'visual_audit', 'add_teachers',
                    'add_teachers&mode=many', 'print', 'moved', 'admin_pass', 'story'):
             page_ok(a, f'?page={pg}', f'Admin page opens: {pg}')
         _, url, _ = a.req('?page=health')
         _, _, text = a.req('?page=settings')
+        hs, _, ht = a.req('?page=settings&tab=schedule')
+        check('Settings › Schedule has Answering hours (v216)', hs == 200 and 'id="answer-hours"' in ht and 'answer_hours_save' in ht, f'status {hs}')
         _, _, home = a.req('?page=dashboard')
         check('System health and Badges & rewards are gone: old link goes to Print & download, no menu link, no Settings tab',
               'page=print' in url and 'href="?page=health' not in home and 'System health' not in home and 'tab=badges' not in text, url)
         _, url, text = a.req('?page=content')
-        check('The Lesson studio is gone: its old link goes to Admin Home and the menu has no Lesson studio',
-              'page=dashboard' in url and 'Lesson studio' not in text and 'href="?page=content"' not in text, url)
+        check('The old Lesson studio is gone; ?page=content is now Content › Modules and activities (panel revision: dynamic content)',
+              'page=content' in url and 'Lesson studio' not in text and 'Modules and activities' in text and 'href="?page=content"' in text, url)
+        _, url, text = a.req('?page=studio_review')
+        check('The Content Studio is gone: its review page goes to Home and the menu has no Content review (v217)',
+              'page=dashboard' in url and 'Content review' not in text and 'href="?page=studio_review"' not in text, url)
+        _, _, text = a.req('index.php', {'action': 'studio_approve', 'lesson': '1', 'csrf': a.token('?page=dashboard')})
+        check('Studio actions are refused after the Content Studio was removed (v217)', 'removed' in text or 'Only' in text, text[:200])
+        _, _, text = a.req('index.php', {'action': 'sys_run_sql', 'password': 'x', 'csrf': a.token('?page=dashboard')})
+        check('Only the System Developer can run the missing SQL (v217)', 'Only the System Developer' in text, text[:200])
+        sc = php_cli('probe.php', 'syscheck', 0)
+        check('Update check: the SQL splitter keeps ; inside quotes and comments out (v217)',
+              sc['n'] == 3 and "it''s; ok" in sc['second'] and not sc['second'].startswith('/*'), str(sc['n']) + ' ' + sc['second'][:80])
+        check('Update check: a migration is checked by its tables and columns, not its indexes (v217)',
+              sc['probes'] == [['week_plans', None], ['activity_completion', 'time_secs']], str(sc['probes']))
+        check('Update check: every migration is listed, none missing in the test database, every file matches (v217)',
+              sc['migs'] >= 50 and sc['todo'] == 0 and sc['files_total'] > 300 and not sc['files_bad'], f"{sc['migs']} {sc['todo']} {sc['files_total']} {sc['files_bad'][:5]}")
+        check('Error log: errors are said in plain words (v217)',
+              'table is missing (pupil_notes)' in sc['plain_table'] and 'file is missing or old' in sc['plain_fn'], sc['plain_table'] + ' / ' + sc['plain_fn'])
         _, _, text = a.req('index.php', {'action': 'save_activity', 'id': '1', 'title': 'Changed', 'csrf': a.token('?page=dashboard')})
         check('Module content cannot be changed by the administrator', 'Unknown action' in text or 'not found' in text.lower())
         status, _, text = a.req('?page=ratings&period=all')
         check('Reports › App ratings shows the pupils’ stars and the teachers’ evaluation',
-              status == 200 and 'how do pupils and teachers rate bulig?' in text.lower() and '1 pupil rated bulig' in text.lower() and '1 teacher answered' in text.lower()
+              status == 200 and 'how do pupils and teachers rate bulig quest?' in text.lower() and '1 pupil rated bulig quest' in text.lower() and '1 teacher answered' in text.lower()
               and '4.2' in text and 'More practice for Level 3, please.' in text and not PHP_ERROR.search(text), f'status {status}')
         test_delete_teacher(a)
-        test_account_ids(a, acc)
+        check('IDs never change: the Account IDs tab and the switch, undo and school-code actions are gone', 'tab=ids' not in a.req('?page=settings')[2] and all(a.req('index.php', {'action': x, 'school_code': 'TCES', 'csrf': a.token('?page=settings')})[0] == 403 for x in ('admin_ids_switch', 'admin_ids_undo', 'admin_school_code')))
         test_schools(a, acc)
         test_bug_reports(a)
     test_messages(acc)
     test_chat(acc)
+    test_content_editor(acc)
     test_certificate(acc)
+    test_roles(acc)
     test_bug_workflow(acc)
     test_reading_verification(acc)
+    test_checkpoint_video(acc)
+    test_v228_insights(acc)
+    test_v230_tools(acc)
 
 
 def jget(text):
@@ -419,11 +499,24 @@ def test_auto_check(p6, acc, act):
     aid, page = str(act['id']), f"?page=lesson&id={act['lesson_id']}&activity={act['id']}"
     _, _, text = p6.req('index.php', {'action': 'submit', 'activity_id': aid, 'response': ca['wrong'], 'csrf': p6.token(page)}, accept_json=True)
     j = jget(text)
-    check('Right after "Done", BULIG shows the score, the right answers and "Try it again"',
-          j.get('saved') and all(x in j.get('check', '') for x in ('ac-panel', 'LOOK AGAIN', 'Try it again')), text[:200])
+    phase = mysql('-N', '-e', f"SELECT phase FROM activities WHERE id={int(aid)}", db=DB['name']).stdout.strip()
+    if phase == 'pre':
+        check('Pre-test: no "wrong" for the pupil, BULIG shows the answers (v216)', j.get('saved') and 'ac-pre' in j.get('check', '') and 'LEARN THESE' in j.get('check', '') and 'LOOK AGAIN' not in j.get('check', ''), text[:200])
+    else:
+        check('Right after "Done", BULIG shows the score and the right answers', j.get('saved') and all(x in j.get('check', '') for x in ('ac-panel', 'LOOK AGAIN')), text[:200])
+    vx = j.get('vx')
+    check('Victory / Try again popup data comes only after lesson activities (stars, score, 80% pass)',
+          (isinstance(vx, dict) and {'stars', 'pct', 'win', 'pass', 'retry'} <= set(vx) and vx['win'] == (vx['stars'] >= 2)) if phase == 'learn' else vx is None, f'{phase}: {vx}')
     xp = php_cli('probe.php', 'xp', acc['pupil6']['uid'])['xp']
     status, _, text = p6.req(page + '&again=1')
-    check('"Try it again" opens a fresh copy for practice', 'name="again" value="1"' in text and 'ac-practice' in text, f'status {status}')
+    if phase == 'learn':
+        check('"Play again" opens a fresh copy (v216)', 'name="replay" value="1"' in text and 'rp-banner' in text, f'status {status}')
+        _, _, rtext = p6.req('index.php', {'action': 'submit', 'activity_id': aid, 'replay': '1', 'response': ca['wrong'], 'time_secs': '95', 'csrf': p6.token(page)}, accept_json=True)
+        rj = jget(rtext)
+        check('Roxanne tells how long the activity took (v216)', 'rx-res' in rj.get('check', '') and '1 min 35 s' in rj.get('check', ''), rtext[:300])
+        check('Play again with a worse answer keeps the best and gives no XP (v216)', 'stays' in rj.get('message', '') and rj.get('xp') == 0, rtext[:200])
+    else:
+        check('Pre-test and post-test answers are not played again (v216)', 'name="replay"' not in text and 'rp-bar' not in text, f'{phase}')
     _, _, text = p6.req('index.php', {'action': 'submit', 'activity_id': aid, 'again': '1', 'response': ca['right'], 'csrf': p6.token(page)}, accept_json=True)
     j = jget(text)
     check('A better practice try becomes the new best score', 'Better!' in j.get('message', '') and j.get('xp') == 0, text[:200])
@@ -431,7 +524,7 @@ def test_auto_check(p6, acc, act):
     check('A worse practice try keeps the best score', 'stays' in jget(text).get('message', ''), text[:200])
     check('Practice gives no extra XP', php_cli('probe.php', 'xp', acc['pupil6']['uid'])['xp'] == xp)
     _, _, text = p6.req(page)
-    check('The finished activity shows BULIG’s result card with the best score', 'Perfect! Every answer is right.' in text and 'ac-panel' in text)
+    check('The finished activity shows BULIG’s result card', ('Thank you! This part is done.' if phase == 'pre' else 'Perfect! Every answer is right.') in text and 'ac-panel' in text)
 
 
 def test_star_gate(p6, acc):
@@ -476,6 +569,18 @@ def test_content_keys():
     r = php_cli('probe.php', 'key_audit', 0)
     check('Every keyed multiple-choice answer is one of its choices', r.get('checked', 0) > 100 and r.get('bad') == [], r)
     check('Level 5 Grade 3 pre-test and post-test keep module order, so their keys check the right item', r.get('g3', 0) > 15 and r.get('g3_order') is True, r)
+    # v212 Junior High School Levels 5-7 (tools/jhs/build.py): every tap card has a key, and each key is one of its choices
+    jc = json.load(open(os.path.join(ROOT, 'database/jhs-cards.json'), encoding='utf8'))['cards']
+    jk = json.load(open(os.path.join(ROOT, 'database/answer-keys-jhs.json'), encoding='utf8'))['keys']
+    keyed, bad = set(), []
+    for kid, kk in jk.items():
+        lv, g, pos, ph, ap = kid.split(':'); cs = jc.get(f'{lv}:{g}:{pos}:{ap}', {}).get('cards', [])
+        for n, k in kk.items():
+            c = cs[int(n) - 1] if int(n) <= len(cs) else {}
+            keyed.add((f'{lv}:{g}:{pos}:{ap}', int(n)))
+            if k['t'] == 'choice' and k['a'] not in c.get('choices', []): bad.append(kid + ' ' + n)
+    taps = [(cid, n) for cid, s_ in jc.items() for n, c in enumerate(s_['cards'], 1) if c.get('choices')]
+    check('Junior High Levels 5-7: every tap card has an answer key that is one of its choices', taps and all(t in keyed for t in taps) and not bad, (len(taps), bad[:5], [t for t in taps if t not in keyed][:5]))
     r = php_cli('probe.php', 'wc_module', 0)
     check('Word Coach only where the module asks pupils to read (not on the Level 7 sample editorial)', r.get('editorial') is False and r.get('read_story') is True, r)
     tour = open(os.path.join(ROOT, 'public/assets/tour.js'), encoding='utf8').read()
@@ -580,8 +685,8 @@ def test_friends(p):
     data = json.loads(m.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&#039;', "'")) if m else {}
     names = [f.get('name') for f in data.get('friends', [])]
     check('A pupil who has not met the friends gets the introduction: George first, then 13 friends (Jeepy last)', names[:1] == ['George'] and len(names) == 14 and names[-1] == 'Jeepy' and 'Bob' in names and 'Kai' in names and 'Sofie' in names and 'assets/friends' in text, names)
-    check('Claude the Protector gives a safety tip on the pupil Home page', 'class="cl-tip"' in text and 'claude-' in text)
-    check('Roxanne the Timekeeper is on Today’s goal', 'class="rx-goal"' in text and 'roxanne-' in text)
+    check('The pupil Home page has no Claude safety tip box (v225)', 'class="cl-tip"' not in text)
+    check('Today’s goal is simple: the ring, the goal and the button, without a character (v216)', 'goal-card' in text and 'class="rx-goal"' not in text)
     m = re.search(r'<meta name="bulig-tour" content="([^"]+)"', text)
     tour = json.loads(m.group(1).replace('&quot;', '"').replace('&amp;', '&')) if m else {}
     pics = ' '.join([str(tour.get('char')), str(tour.get('hi'))] + list((tour.get('pals') or {}).values()))
@@ -674,8 +779,8 @@ def test_privacy(p):
     check('A pupil cannot send an account delete request', st == 403 and q("SELECT COUNT(*) FROM notifications WHERE kind='privacy'") == '0')
     g = Client()
     status, url, text = g.req('?page=privacy')
-    check('Before signing in, the Privacy Notice opens too (not sent to sign in)', status == 200 and 'BULIG Privacy Notice' in text and 'page=login' not in urllib.parse.urlsplit(url).query)
-    check('The full Privacy Notice has every part', all(w in text for w in ('What BULIG collects', 'Voice recordings', 'How we protect it', 'Your rights', 'National Privacy Commission')))
+    check('Before signing in, the Privacy Notice opens too (not sent to sign in)', status == 200 and 'BULIG Quest Privacy Notice' in text and 'page=login' not in urllib.parse.urlsplit(url).query)
+    check('The full Privacy Notice has every part', all(w in text for w in ('What BULIG Quest collects', 'Voice recordings', 'How we protect it', 'Your rights', 'National Privacy Commission')))
     _, _, text = g.req('?page=login')
     check('The sign-in page links to the Privacy Notice', 'pv-login' in text and '?page=privacy' in text)
     tour = open(os.path.join(ROOT, 'public/assets/tour.js'), encoding='utf8').read()
@@ -695,7 +800,7 @@ def test_privacy(p):
 
 
 def test_chat(acc):
-    """v209 Chat between a teacher and their pupils: private to the two of them, read only for the administrator."""
+    """v209 Chat between a teacher and their pupils: private to the two of them (v211: administrators cannot read it)."""
     section('Teacher and pupil chat')
     q = lambda sql: mysql('-N', '-e', sql, db=DB['name']).stdout.strip()
     a, t, p, other = Client(), Client(), Client(), Client()
@@ -726,6 +831,30 @@ def test_chat(acc):
     check('A teacher cannot chat with someone who is not their pupil', t.req('index.php', {'action': 'chat_send', 'csrf': t.token('?page=chat'), 'with': aid, 'body': 'hi'})[0] == 404)
     check('A pupil cannot send to the whole class', p.req('index.php', {'action': 'chat_class', 'csrf': p.token('?page=chat'), 'section': 0, 'body': 'hi all'})[0] == 403)
     check('Empty messages are rejected', t.req('index.php', {'action': 'chat_send', 'csrf': t.token('?page=chat'), 'with': pid, 'body': '  '})[0] == 400)
+    # panel revision (message safety): bad words in English, Filipino and Bisaya, links, phone numbers and accounts are not sent
+    bad = ['yawa ka', 'Y4waaa', 'giatay', 'pisting yawa', 'buanga nimo', 'putang ina', 'add me fb: juan.cruz', 'text me 09171234567']
+    wf_reset = lambda: q(f"DELETE FROM settings WHERE setting_key IN ('wf_strikes_{pid}','wf_lock_{pid}')")
+    codes = []
+    for b in bad:
+        wf_reset()
+        codes.append(p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': b}, accept_json=True)[0])
+    wf_reset()
+    check('Message safety: a pupil’s bad words (also Bisaya forms like giatay, pisting yawa, buanga), accounts and phone numbers are not sent',
+          all(c == 400 for c in codes) and q("SELECT COUNT(*) FROM chat_messages WHERE body IN ('" + "','".join(bad) + "')") == '0', str(codes))
+    check('Message safety: each blocked try is saved in the Activity log', int(q("SELECT COUNT(*) FROM audit_log WHERE action='message_blocked'") or 0) >= len(bad))
+    p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'Maayong buntag, maam! Patay na ang tanom.'})
+    check('Message safety: kind Bisaya words are sent (patay is not read as atay)', q("SELECT COUNT(*) FROM chat_messages WHERE body='Maayong buntag, maam! Patay na ang tanom.'") == '1')
+    a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': 'kalaw-ay', 'wf_allow': ''})
+    check('Message safety: the Division Admin adds a word in Settings and pupils cannot send it', p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'kalaw-ay ka'}, accept_json=True)[0] == 400)
+    wf_reset()
+    q(f"INSERT INTO pupil_xp(pupil_id,total) VALUES({pid},50) ON DUPLICATE KEY UPDATE total=50")
+    r3 = [p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'gago ka'}, accept_json=True) for _ in range(3)]
+    check('Chat warnings (v225): warnings 1 and 2 are counted, the 3rd takes 10 XP and pauses chat for 5 minutes',
+          all(x[0] == 400 for x in r3) and '"n":1' in r3[0][2] and '"n":2' in r3[1][2] and '"lock":300' in r3[2][2] and q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}') == '40', str([x[2][:120] for x in r3]))
+    lk = p.req('index.php', {'action': 'chat_send', 'csrf': p.token('?page=chat'), 'with': tid, 'body': 'Hello teacher'}, accept_json=True)
+    check('Chat warnings (v225): during the pause even a kind message is not sent', lk[0] == 429 and q("SELECT COUNT(*) FROM chat_messages WHERE body='Hello teacher'") == '0')
+    wf_reset()
+    a.req('index.php', {'action': 'wf_save', 'csrf': a.token('?page=settings&tab=security'), 'wf_add': '', 'wf_allow': ''})
     n = int(q(f'SELECT COUNT(*) FROM teacher_pupils t JOIN users u ON u.id=t.pupil_id AND u.active=1 WHERE t.teacher_id={tid}'))
     t.req('index.php', {'action': 'chat_class', 'csrf': t.token('?page=chat&class=1'), 'section': 0, 'body': 'Good morning, class!'})
     check('Message the class sends one message to each pupil in their own chat', q("SELECT COUNT(*) FROM chat_messages WHERE body='Good morning, class!'") == str(n))
@@ -733,14 +862,108 @@ def test_chat(acc):
     check('The teacher sees each pupil with the newest chat first', 'message the class' in text.lower() and 'mz-row' in text and 'MY PUPILS' in text or 'CHATS' in text)
     cid = q(f'SELECT id FROM chats WHERE teacher_id={tid} AND pupil_id={pid}')
     _, _, text = a.req(f'?page=chat&id={cid}')
-    check('The administrator can read the chat, but cannot write in it', 'Yes, teacher!' in text and 'Read only' in text and 'chat_send' not in text)
+    check('Private like Messenger: the administrator cannot read a teacher–pupil chat (no list, no messages)', 'Yes, teacher!' not in text and 'CLASS CHATS · READ ONLY' not in text and 'chat_send' not in text and f'href="?page=messages&amp;tab=chat&amp;id={cid}' not in text, re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',text))[-500:])
     md = os.path.join(ROOT, 'storage', 'messages', str(pid)); os.makedirs(md, exist_ok=True); open(os.path.join(md, 'chat-test.jpg'), 'wb').write(b'\xff\xd8\xff\xe0chatjpeg')
     q(f"INSERT INTO chat_messages(chat_id,author_id,body,media_kind,media_path) VALUES({cid},{pid},'','photo','{pid}/chat-test.jpg')"); cm = q('SELECT MAX(id) FROM chat_messages')
     check('The pupil and the teacher of the chat can open its photo', p.req(f'?page=chat_media&id={cm}')[0] == 200 and t.req(f'?page=chat_media&id={cm}')[0] == 200)
     check('Another pupil cannot open a photo from someone else’s chat', other.req(f'?page=chat_media&id={cm}')[0] == 404)
-    check('The administrator can open it, to keep children safe', a.req(f'?page=chat_media&id={cm}')[0] == 200)
+    check('The administrator cannot open a photo from a teacher–pupil chat', a.req(f'?page=chat_media&id={cm}')[0] == 404)
     os.remove(os.path.join(md, 'chat-test.jpg'))
     check('The administrator cannot send chat messages', a.req('index.php', {'action': 'chat_send', 'csrf': a.token('?page=chat'), 'with': pid, 'body': 'hi'})[0] == 403)
+
+
+def form_fields(page, action):
+    """The fields a browser would send for the form with this hidden action (inputs, checked boxes, textareas, selects)."""
+    m = re.search(r'<form[^>]*>(?:(?!</form>).)*?name="action" value="' + action + r'".*?</form>', page, re.S)
+    if not m:
+        return {}
+    f, out = m.group(0), []
+    for t in re.finditer(r'<input([^>]*)>', f):
+        at = dict(re.findall(r'([a-z_-]+)="([^"]*)"', t.group(1))); typ = at.get('type', 'text')
+        if 'name' not in at or typ == 'file' or (typ in ('checkbox', 'radio') and ' checked' not in t.group(1)):
+            continue
+        out.append((at['name'], html.unescape(at.get('value', 'on' if typ == 'checkbox' else ''))))
+    for t in re.finditer(r'<textarea[^>]*name="([^"]+)"[^>]*>(.*?)</textarea>', f, re.S):
+        out.append((t.group(1), html.unescape(t.group(2))))
+    for t in re.finditer(r'<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>', f, re.S):
+        opts = re.findall(r'<option value="([^"]*)"( selected)?', t.group(2))
+        out.append((t.group(1), html.unescape(next((v for v, sel in opts if sel), opts[0][0] if opts else ''))))
+    return dict(out)
+
+
+def test_content_editor(acc):
+    """Panel revision (Mr. Partos): the system is dynamic. The Division Admin changes a card's words, choices and right
+    answer; the pupil sees it; Reset puts the module back; a new activity is added and answered."""
+    section('Dynamic content: Content › Modules and activities')
+    q = lambda sql: mysql('-N', '-e', sql, db=DB['name']).stdout.strip()
+    a, p, t = Client(), Client(), Client()
+    a.login('admin', acc['admin']['id'], acc['admin']['pw']); a.req('index.php', {'action': 'admin_pin', 'csrf': a.token(), 'pin': acc['admin']['pin']})
+    p.login('pupil', acc['pupil6']['id'], acc['pupil6']['pw']); t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
+    aid = q("SELECT a.id FROM activities a JOIN lessons l ON l.id=a.lesson_id JOIN modules m ON m.id=l.module_id WHERE m.level_id=7 AND m.grade_level=3 AND l.position=1100 AND a.phase='pre' AND a.position=1")
+    if not check('A Level 6 Grade 3 pre-test activity is there to change', aid.isdigit(), aid):
+        return
+    lid = q(f'SELECT lesson_id FROM activities WHERE id={aid}')
+    _, url, page = a.req(f'?page=content&level=7&grade=3')
+    check('The Division Admin opens Modules and activities: levels, grades and lessons', 'ce-levels' in page and 'Grade 3' in page and f'lesson={lid}' in page and not PHP_ERROR.search(page))
+    _, _, page = a.req(f'?page=content&activity={aid}')
+    f = form_fields(page, 'ce_save')
+    check('The activity editor shows each card: words, read-aloud, choices, pictures and the right answer', all(k in f for k in ('t2', 's2', 'ch2', 'ka2')) and 'ce-card' in page, ','.join(sorted(f))[:200])
+    _, _, page = a.req('index.php', dict(f))
+    check('Saving with no change changes nothing', 'Nothing was changed' in page and q(f'SELECT COUNT(*) FROM content_edits WHERE activity_id={aid}') == '0')
+    old_q = f['t2']; choices = f['ch2'].split('\n'); right = int(f['ka2'])
+    new = dict(f, t2='Where did Lino and Father go? (changed)', ch2='\n'.join(c + ' now' if i == right else c for i, c in enumerate(choices)), ka2=str(right))
+    _, _, page = a.req('index.php', new)
+    key = q(f'SELECT answer_key FROM content_edits WHERE activity_id={aid}')
+    check('The admin changes a card’s words, a choice and its right answer', 'Saved.' in page and (choices[right] + ' now') in key, key[:200])
+    _, _, page = p.req(f'?page=lesson&id={lid}&activity={aid}')
+    check('The pupil sees the changed card at once (no new files, no SQL)', '(changed)' in page and (choices[right] + ' now') in page and not PHP_ERROR.search(page))
+    check('A teacher cannot open Modules and activities', t.req('?page=content')[0] == 403)
+    check('A teacher cannot change an activity', t.req('index.php', {'action': 'ce_save', 'csrf': t.token(), 'aid': aid, 'title': 'x'})[0] == 403)
+    _, _, page = a.req(f'?page=content&activity={aid}')
+    _, _, page = a.req('index.php', dict(form_fields(page, 'ce_reset'), sure='1'))
+    _, _, pp = p.req(f'?page=lesson&id={lid}&activity={aid}')
+    check('Reset to original puts the module’s words and answers back', 'Reset.' in page and q(f'SELECT COUNT(*) FROM content_edits WHERE activity_id={aid}') == '0' and '(changed)' not in pp)
+    _, _, page = a.req(f'?page=content&lesson={lid}')
+    add = dict(form_fields(page, 'ce_add'), phase='pre', kind='choice', title='Added check', prompt='What do we use when it rains?', choices='umbrella\nsunglasses\nfan', right='umbrella')
+    _, url, page = a.req('index.php', add)
+    nid = (re.search(r'activity=(\d+)', url) or [None, ''])[1]
+    check('The admin adds a new multiple-choice activity to a lesson', 'Added.' in page and nid.isdigit() and q(f"SELECT COUNT(*) FROM answers an JOIN questions qq ON qq.id=an.question_id WHERE qq.activity_id={nid or 0} AND an.correct=1") == '1', url)
+    if nid.isdigit():
+        pid = acc['pupil6']['uid']   # activities open in order: the earlier ones of this lesson are marked done first
+        q(f"INSERT IGNORE INTO activity_completion(pupil_id,activity_id,response,prompt_snapshot,activity_revision,status,submitted_at) SELECT {pid},id,'test','',1,'completed',NOW() FROM activities WHERE lesson_id={lid} AND id<>{nid} AND published=1")
+        _, _, page = p.req(f'?page=lesson&id={lid}&activity={nid}')
+        check('The pupil sees the new activity with its choices', 'What do we use when it rains?' in page and 'sunglasses' in page and not PHP_ERROR.search(page))
+        tok = (re.search(r'name="csrf" value="([0-9a-f]+)"', page) or [None, ''])[1]
+        p.req('index.php', {'csrf': tok, 'action': 'submit', 'activity_id': nid, 'transcript': '', 'drawing': '', 'response': 'umbrella'})
+        check('BULIG Quest checks the new activity: the right choice scores 1 of 1', q(f'SELECT CONCAT(outcome,":",CAST(score AS UNSIGNED),"/",CAST(max_score AS UNSIGNED)) FROM activity_completion WHERE activity_id={nid}') == 'correct:1/1',
+              q(f'SELECT CONCAT(status,":",IFNULL(outcome,"-"),":",IFNULL(score,"-")) FROM activity_completion WHERE activity_id={nid}'))
+    # a new level: made hidden, a lesson and an activity added, then published (it becomes Level 8)
+    _, _, page = a.req('?page=content')
+    _, url, page = a.req('index.php', dict(form_fields(page, 'ce_level_add'), name='Reading for Information', short_name='Information', modules='one'))
+    nl = (re.search(r'level=(\d+)', url) or [None, ''])[1]
+    check('The admin makes a new level; it starts hidden', nl.isdigit() and q(f'SELECT published FROM bulig_levels WHERE id={nl or 0}') == '0', url)
+    if nl.isdigit():
+        _, _, page = a.req(f'?page=content&level={nl}')
+        _, _, bad = a.req('index.php', dict(form_fields(page, 'ce_level_save'), status='published'))
+        check('An empty level cannot be published', 'at least one activity' in bad and q(f'SELECT published FROM bulig_levels WHERE id={nl}') == '0')
+        _, url, _ = a.req('index.php', dict(form_fields(page, 'ce_lesson_add'), title='Lesson 1', subtitle='Reading signs'))
+        nlid = (re.search(r'lesson=(\d+)', url) or [None, ''])[1]
+        _, _, page = a.req(f'?page=content&lesson={nlid}')
+        a.req('index.php', dict(form_fields(page, 'ce_add'), phase='learn', kind='choice', title='Signs', prompt='What does a STOP sign mean?', choices='stop\ngo', right='stop'))
+        _, _, page = a.req(f'?page=content&level={nl}')
+        _, _, page = a.req('index.php', dict(form_fields(page, 'ce_level_save'), status='published'))
+        check('The admin adds a lesson and an activity, then publishes the level as Level 8', 'Published.' in page and q(f'SELECT published FROM bulig_levels WHERE id={nl}') == '1' and 'Level 8' in page)
+    # Test as Pupil for teachers (it replaced Class Demo)
+    _, url, _ = t.req('?page=class_demo')
+    check('Class Demo is gone for teachers: the old link opens Test as Pupil', 'page=studio_test' in url, url)
+    _, _, page = t.req('?page=studio_test')
+    _, url, page = t.req('index.php', dict(form_fields(page, 'studio_test_start'), grade='1'))
+    check('A teacher starts Test as Pupil: the lessons open as a hidden test pupil with the TEST MODE bar', 'page=lessons' in url and 'TEST MODE' in page and not PHP_ERROR.search(page), url)
+    if nl.isdigit():
+        check('The published new level is on the test pupil’s road map', f'?page=lessons&level={nl}' in html.unescape(page))
+    _, url, page = t.req('index.php', form_fields(page, 'studio_test_back'))
+    check('Back to my account returns the teacher to their own account', 'page=studio_test' in url and 'TEST MODE' not in page and t.req('?page=manage')[0] == 200, url)
+    check('The test pupil is in no class list', q("SELECT COUNT(*) FROM teacher_pupils tp JOIN users u ON u.id=tp.pupil_id WHERE u.role='tester'") == '0')
 
 
 def test_certificate(acc):
@@ -751,6 +974,112 @@ def test_certificate(acc):
     check('The principal is filled in from the school details (no typing)', r.get('principal') is True, r)
     check('The pupil and the adviser names are fixed too', r.get('pupil') is True and r.get('teacher') is True, r)
     check('The certificate has the DepEd heading and Jarvis', r.get('division') is True and r.get('jarvis') is True, r)
+
+
+def test_roles(acc):
+    """v210 Hierarchy and multiple roles: choose and switch roles, scoped admin areas, view-only roles."""
+    section('Hierarchy and roles')
+    q = lambda sql: mysql('-N', '-e', sql, db=DB['name']).stdout.strip()
+    tid = int(q(f"SELECT id FROM users WHERE public_id='{acc['teacher']['id']}'")); aid = int(q("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1"))
+    check('Existing administrators become Central Admin; teachers and pupils keep their roles (no new accounts)', q(f"SELECT COUNT(*) FROM user_roles WHERE user_id={aid} AND role NOT IN ('central_admin')") == '0' and q("SELECT COUNT(*) FROM user_roles WHERE role IN ('teacher','pupil')") == '0')
+    check('Manolo Fortich has Districts I to IV and Libona has I and II', q("SELECT COUNT(*) FROM districts d JOIN municipalities m ON m.id=d.municipality_id WHERE m.name='Manolo Fortich'") == '4' and q("SELECT COUNT(*) FROM districts d JOIN municipalities m ON m.id=d.municipality_id WHERE m.name='Libona'") == '2')
+    sid = int(q("SELECT id FROM schools ORDER BY id LIMIT 1")); other = int(q(f"SELECT COALESCE(MAX(id),0) FROM schools WHERE id<>{sid}") or 0)
+    d1 = q("SELECT id FROM districts WHERE name='Manolo Fortich District I'")
+    q(f'UPDATE schools SET district_id={d1} WHERE id={sid}')
+    a = Client(); a.login('admin', acc['admin']['id'], acc['admin']['pw']); a.req('index.php', {'action': 'admin_pin', 'csrf': a.token(), 'pin': acc['admin']['pin']})
+    check('The Central Admin opens the Organization page', a.req('?page=org')[0] == 200 and 'schools waiting for a district' in a.req('?page=org')[2].lower() and 'division admin' in a.req('?page=org')[2].lower())
+    made = lambda text: re.search(r'<dt>ID</dt><dd>([^<]+)</dd><dt>Password</dt><dd>([^<]+)</dd>', text) or re.search(r'class="org-newcard".*?<dd class="idc-id">([^<]+)</dd>.*?<dd class="idc-pw">([^<]+)</dd>', text, re.S)
+    check('The Central Admin cannot create a District Admin directly (one level down only)', a.req('index.php', {'action': 'org_create', 'name': 'Skip Level', 'role': 'district_admin', 'scope': f'district:{d1}', 'csrf': a.token('?page=org')})[0] == 403)
+    mf = q("SELECT id FROM municipalities WHERE name='Manolo Fortich'")
+    _, _, text = a.req('index.php', {'action': 'org_create', 'name': 'MUNI A. ADMIN', 'role': 'municipal_admin', 'scope': f'municipality:{mf}', 'csrf': a.token('?page=org')})
+    m1 = made(text); check('The Division Admin creates a Municipal Admin with an MA ID (ID and password shown once)', bool(m1) and m1.group(1).startswith('MA') and 'Muni A. Admin' in text and 'org-newpop' in a.req('?page=org')[2])
+    a.req('index.php', {'action': 'org_new_ok', 'csrf': a.token('?page=org')})
+    check('The ID and password stay until I saved them is pressed', 'org-newpop' not in a.req('?page=org')[2])
+    _, _, text = a.req('index.php', {'action': 'org_add', 'mode': 'new', 'first_name': 'Muni', 'last_name': 'Viewer', 'role': 'municipal_viewer', 'scope': f'municipality:{mf}', 'csrf': a.token('?page=org')})
+    check('The Central Admin creates a Municipal Viewer', bool(made(text)))
+    a.req('index.php', {'action': 'org_new_ok', 'csrf': a.token('?page=org')})
+    _, _, text = a.req('index.php', {'action': 'org_add', 'mode': 'new', 'first_name': 'Muni', 'last_name': 'Viewer', 'role': 'municipal_viewer', 'scope': f'municipality:{mf}', 'csrf': a.token('?page=org')})
+    check('Same name: BULIG stops, shows the person with that name and asks if it is the same person (no new account yet)', 'dupe-pop' in text and 'is already in bulig' in text.lower() and 'Yes, use this account' in text and q("SELECT COUNT(*) FROM users WHERE name='Muni Viewer' AND active=1") == '1', ('dupe-pop' in text, 'is already in BULIG' in text, 'Yes, use this account' in text, q("SELECT COUNT(*) FROM users WHERE name='Muni Viewer' AND active=1")))
+    _, _, text = a.req('index.php', {'action': 'org_add', 'mode': 'new', 'first_name': 'Muni', 'last_name': 'Viewer', 'role': 'municipal_viewer', 'scope': f'municipality:{mf}', 'confirm_new': '1', 'csrf': a.token('?page=org')})
+    check('Same name: Create a new account anyway makes the second account', bool(made(text)) and q("SELECT COUNT(*) FROM users WHERE name='Muni Viewer' AND active=1") == '2')
+    a.req('index.php', {'action': 'org_new_ok', 'csrf': a.token('?page=org')})
+    st, _, lk = a.req('?page=org_lookup&q=' + acc['teacher']['id'][:4])
+    check('The ID lookup finds a teacher by ID (picture, name and ID) and never lists pupils', st == 200 and acc['teacher']['id'] in lk and '"pic"' in lk and acc['pupil1']['id'] not in a.req('?page=org_lookup&q=' + acc['pupil1']['id'][:6])[2], lk[:200])
+    check('A pupil cannot be appointed', a.req('index.php', {'action': 'org_appoint', 'public_id': acc['pupil1']['id'], 'role': 'municipal_viewer', 'scope': f'municipality:{mf}', 'csrf': a.token('?page=org')})[0] == 403)
+    muid = q(f"SELECT id FROM users WHERE public_id='{m1.group(1)}'")
+    _, _, text = a.req('index.php', {'action': 'org_reset_pw', 'user': muid, 'csrf': a.token('?page=org')})
+    m1b = made(text); a.req('index.php', {'action': 'org_new_ok', 'csrf': a.token('?page=org')})
+    check('The Division Admin makes a new password for a Municipal Admin they manage', bool(m1b) and m1b.group(1) == m1.group(1) and m1b.group(2) != m1.group(2), re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',text))[-600:])
+    if not m1b: m1b = m1
+    check('A new password cannot be made for someone you do not manage', a.req('index.php', {'action': 'org_reset_pw', 'user': tid, 'csrf': a.token('?page=org')})[0] == 403)
+    m1 = m1b
+    def qrkey(pid):
+        mm = re.search(r'data-qr="\?page=login&amp;key=([A-Za-z0-9_-]+)"', a.req(f'?page=admin_passes&id={pid}')[2]); return mm.group(1) if mm else ''
+    k1 = qrkey(m1.group(1)); kc = Client(); _, ku, kt = kc.secret_code(kc.req('index.php', {'action': 'key_login', 'key': k1, 'csrf': kc.token(f'?page=login&key={k1}')}))
+    check('An admin ID card QR code signs the admin in', bool(k1) and 'page=dashboard' in ku, ku)
+    mc = Client(); mc.login('admin', m1.group(1), m1.group(2))
+    check('The Municipal Admin cannot create a School Admin (one level down only)', mc.req('index.php', {'action': 'org_create', 'name': 'Skip Level', 'role': 'school_admin', 'scope': f'school:{sid}', 'csrf': mc.token('?page=org')})[0] == 403)
+    check('Bug reports are for the Division Admin only (not a Municipal Admin)', mc.req('?page=bugs')[0] == 403 and 'page=bugs' not in mc.req('?page=dashboard')[2] and mc.req('index.php', {'action': 'bug_fixed_all', 'csrf': mc.token('?page=dashboard')})[0] == 403)
+    check('The Municipal Admin cannot make teachers', mc.req('index.php', {'action': 'create_account', 'role': 'teacher', 'first_name': 'No', 'last_name': 'Way', 'teacher_sex': 'male', 'password': 'NoWay424242!', 'csrf': mc.token('?page=org')})[0] == 403)
+    _, _, text = mc.req('index.php', {'action': 'org_create', 'name': 'MARIA P. SANTOS', 'role': 'district_admin', 'scope': f'district:{d1}', 'csrf': mc.token('?page=org')})
+    m2 = made(text); check('The Municipal Admin creates a District Admin account with a DA ID', bool(m2) and m2.group(1).startswith('DA') and q("SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE u.name='Maria P. Santos' AND ur.role='district_admin'") == '1', text[:200])
+    mc.req('index.php', {'action': 'org_add', 'mode': 'existing', 'public_id': acc['teacher']['id'], 'role': 'district_supervisor', 'scope': f'district:{d1}', 'csrf': mc.token('?page=org')})
+    n = Client(); n.login('admin', m2.group(1), m2.group(2))
+    status, url, text = n.req('?page=org')
+    check('The new District Admin signs in and sees only their district', status == 200 and 'Manolo Fortich District I' in text and 'Libona District II' not in text)
+    check('Role limits: a District Admin cannot open Teacher Passes or add teachers, and sees no Teacher Passes in the menu', n.req('?page=teacher_cards')[0] == 403 and n.req('?page=add_teachers')[0] == 403 and 'page=teacher_cards' not in n.req('?page=dashboard')[2] and n.req('index.php', {'action': 'admin_reset_password', 'id': tid, 'csrf': n.token('?page=org')})[0] == 403)
+    check('Role limits: a District Admin has no School year settings', 'tab=year' not in n.req('?page=settings')[2])
+    n.req('index.php', {'action': 'admin_announcement_add', 'title': 'District only note', 'csrf': n.token('?page=settings&tab=announcements')})
+    ann = q("SELECT setting_value FROM settings WHERE setting_key='announcements'") or ''
+    check('A District Admin posts to the bulletin board for their own district only', 'District only note' in ann and '"level":"district"' in ann.replace(' ', '') and f'"id":{d1}' in ann.replace(' ', ''))
+    check('A District Admin cannot create a Municipal Admin', n.req('index.php', {'action': 'org_create', 'name': 'Someone Else', 'role': 'municipal_admin', 'scope': 'municipality:1', 'csrf': n.token('?page=org')})[0] == 403)
+    n.req('index.php', {'action': 'org_appoint', 'public_id': acc['teacher']['id'], 'role': 'school_admin', 'scope': f'school:{sid}', 'csrf': n.token('?page=org')})
+    check('The teacher is now District Supervisor and School Admin too (same account)', q(f"SELECT COUNT(*) FROM user_roles WHERE user_id={tid}") == '2' and q(f"SELECT COUNT(*) FROM users WHERE public_id='{acc['teacher']['id']}'") == '1')
+    t = Client(); status, url, text = t.login('teacher', acc['teacher']['id'], acc['teacher']['pw'])
+    check('A person with several roles chooses a role in a popup right after signing in', 'page=dashboard' in url and 'data-role-pop' in text and 'Choose Your Role' in text and 'Claude the Protector' in text and 'District Supervisor' in text and 'School Admin' in text and 'Teacher' in text)
+    _rp = t.req('?page=dashboard')[2]
+    check('The role popup opens by itself only once; after that it waits hidden for Switch role', 'data-role-pop hidden' in _rp and 'data-role-open' in _rp)
+    _st,_url,_tx = t.req('?page=role')
+    check('Switch role opens the popup over Home (no separate page)', 'page=dashboard' in _url and 'data-role-pop' in _tx and 'data-role-pop hidden' not in _tx and 'rp-claude' in _tx)
+    _, _, sw = t.req('index.php', {'action': 'role_switch', 'role': f'school_admin:{sid}', 'csrf': t.token('?page=role')})
+    check('Switching role shows the welcome screen for the new role', 'data-hello' in sw and 'SCHOOL ADMIN' in sw)
+    status, url, text = t.req('?page=dashboard')
+    q(f"INSERT INTO notifications(user_id,kind,title,body,url) VALUES({tid},'note','Teacher thing','x','?page=reading_reviews')"); nid = q('SELECT MAX(id) FROM notifications')
+    st, nu, _ = t.req(f'?page=notifications&open={nid}')
+    check('A teacher notification opened while using School Admin switches to the Teacher role (no error page)', st == 200 and 'page=reading_reviews' in nu, f'{st} {nu}')
+    t.req('index.php', {'action': 'role_switch', 'role': f'school_admin:{sid}', 'csrf': t.token('?page=role')})
+    check('Switching to School Admin opens the admin pages without signing out', status == 200 and 'page=role' not in url and 'role-switch' in text)
+    check('The School Admin cannot open Central-only pages or delete schools', t.req('?page=cleanup')[0] == 403 and t.req('index.php', {'action': 'school_delete', 'id': sid, 'confirm': 'X', 'csrf': t.token()})[0] == 403)
+    if other:
+        _, _, sc = t.req('?page=schools')
+        check('The School Admin sees only their own school', q(f'SELECT code FROM schools WHERE id={other}') not in re.sub(r'<option[^>]*>[^<]*</option>', '', sc))
+    t.req('index.php', {'action': 'role_switch', 'role': f'district_supervisor:{d1}', 'csrf': t.token()})
+    _, _, dv = t.req('?page=dashboard')
+    check('The District Supervisor gets the view-only dashboard with schools compared', 'mon-head' in dv and 'view only' in dv.lower() and 'mon-cmp' in dv and 'page=cleanup' not in dv)
+    _, _, ad = a.req('?page=dashboard')
+    check('The Division Admin dashboard shows the accounts they manage and the area', 'accounts you manage' in ad.lower() and 'Municipal Admin' in ad and 'mon-cmp' in ad and 'mon-badge' not in ad, ad[:300])
+    check('The Get my ID button is gone (IDs never change)', a.req('index.php', {'action': 'org_my_id', 'csrf': a.token('?page=dashboard')})[0] == 403)
+    check('Admin tools keep the old admin home', 'Needs You Today' in a.req('?page=dashboard&tools=1')[2] or 'needs you today' in a.req('?page=dashboard&tools=1')[2].lower())
+    check('The District Supervisor views but cannot change anything', t.req('?page=org')[0] == 200 and t.req('index.php', {'action': 'org_school_district', 'school': sid, 'district': d1, 'csrf': t.token('?page=org')})[0] == 403)
+    check('A role that is not assigned cannot be chosen', t.req('index.php', {'action': 'role_switch', 'role': 'central_admin:0', 'csrf': t.token()})[0] == 403)
+    tsid = q(f'SELECT COALESCE(school_id,0) FROM users WHERE id={tid}')
+    t.req('index.php', {'action': 'role_switch', 'role': f'teacher:{tsid}', 'csrf': t.token()})
+    check('Switching back to Teacher opens the teacher pages again', t.req('?page=reading_reviews')[0] == 200)
+    p = Client(); p.login('pupil', acc['pupil1']['id'], acc['pupil1']['pw'])
+    check('Pupils go straight to their page (one role, no chooser)', 'page=role' not in p.req('?page=dashboard')[1] and p.req('?page=org')[0] == 403)
+    t.req('index.php', {'action': 'role_switch', 'role': f'school_admin:{sid}', 'csrf': t.token()})
+    _, _, text = t.req('index.php', {'action': 'org_create', 'name': 'NEW T. TEACHER', 'role': 'teacher', 'sex': 'female', 'scope': f'school:{sid}', 'csrf': t.token('?page=org')})
+    check('The School Admin creates a Teacher account in their school', bool(made(text)) and q(f"SELECT COUNT(*) FROM users WHERE name='New T. Teacher' AND role='teacher' AND school_id={sid}") == '1', text[:200])
+    sec = q(f"SELECT s.id FROM sections s JOIN users u ON u.id=s.teacher_id WHERE u.school_id={sid} AND s.archived_at IS NULL LIMIT 1")
+    if sec:
+        _, _, text = t.req('index.php', {'action': 'org_create', 'name': 'NEW P. PUPIL', 'role': 'pupil', 'section': sec, 'scope': f'school:{sid}', 'csrf': t.token('?page=org')})
+        m3 = made(text); check('The School Admin creates a Pupil account in a class of their school', bool(m3) and q(f"SELECT COUNT(*) FROM users u JOIN teacher_pupils tp ON tp.pupil_id=u.id WHERE u.name='New P. Pupil' AND u.school_id={sid}") == '1', text[:200])
+        if m3:
+            np = Client(); np.login('pupil', m3.group(1), m3.group(2)); check('The new pupil signs in', np.req('?page=dashboard')[0] == 200)
+    check('The School Admin cannot create a District Admin', t.req('index.php', {'action': 'org_create', 'name': 'Skip Up', 'role': 'district_admin', 'scope': f'district:{d1}', 'csrf': t.token('?page=org')})[0] == 403)
+    for uname in ('New T. Teacher', 'New P. Pupil', 'Muni A. Admin', 'Muni Viewer', 'Maria P. Santos'):
+        q(f"UPDATE users SET active=0 WHERE name='{uname}'")
+    q(f"DELETE FROM user_roles WHERE user_id={tid}")
 
 
 def test_whats_new(p):
@@ -764,14 +1093,14 @@ def test_whats_new(p):
     q(f"DELETE FROM settings WHERE setting_key LIKE 'whatsnew_%\\_{uid}'")
     q(f"DELETE FROM notifications WHERE user_id={uid} AND kind='update'")
     _, _, text = p.req('?page=dashboard')
-    check('The first page after the update shows Bob the Worker’s popup with the new things', 'data-wn' in text and 'there’s a new update' in text.lower() and 'bob-blueprint' in text and 'practice words' in text.lower())
+    check('The first page after the update shows Bob the Worker’s popup with the new things', 'data-wn' in text and 'there’s a new update' in text.lower() and 'bob-blueprint' in text and 'kind words only' in text.lower())
     _, _, text = p.req('?page=dashboard')
     check('The popup comes only once', 'data-wn' not in text)
     check('A copy of the update is on the bell', q(f"SELECT COUNT(*) FROM notifications WHERE user_id={uid} AND kind='update'") == '1')
     _, _, text = p.req('?page=dashboard&whatsnew=1')
     check('The bell link opens the popup again', 'data-wn' in text)
     _, _, text = Client().req('?page=login&role=pupil')
-    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v209"' in text and 'bulig has a new update!' in text.lower() and ' hidden ' in text)
+    check('Before signing in, the login page carries Bob’s update popup (shown after the opening screen)', 'data-wn-guest="v225"' in text and 'bulig quest has a new update!' in text.lower() and ' hidden ' in text)
 
 
 def test_notifications(p):
@@ -1025,7 +1354,7 @@ def test_ratings_teacher(t):
     j = jget(text)
     check('A teacher can send the evaluation (overall = the average, 4.2)', j.get('ok') and float(j.get('overall', 0)) == 4.2, text[:160])
     _, _, text = t.req('?page=rate')
-    check('Rate BULIG then shows when the teacher last rated', 'You last rated BULIG on' in text and '4.2' in text)
+    check('Rate BULIG then shows when the teacher last rated', 'You last rated BULIG Quest on' in text and '4.2' in text)
 
 
 def test_reading_check(t, acc):
@@ -1137,7 +1466,7 @@ def test_schools(a, acc):
     _, _, cv = a.req(f'?page=school&id={two}')
     check('A school page has the fixed cover (no upload) and no details line under the name',
           'name="cover"' not in cv and 'School head:' not in cv)
-    _, _, home = a.req('?page=dashboard&school=0')
+    _, _, home = a.req('?page=dashboard&tools=1&school=0')
     check('Home with all schools shows the school highlights and a link to compare them all', home.count('class="so-hi ') == 3 and 'Compare all 2 schools' in home and 'class="ah-hero"' in home)
     tid = q("SELECT id FROM users WHERE name='Tess Two'")
     a.req('index.php', {'action': 'teacher_school', 'id': tid, 'school_id': first, 'csrf': a.token('?page=accounts')})
@@ -1146,7 +1475,7 @@ def test_schools(a, acc):
     _, _, tl = a.req('?page=accounts')
     _, _, ta = a.req('?page=add_teachers')
     check('Add teachers is a tab of the Teachers page, not a separate menu item',
-          'tt-tabs' in tl and 'tt-tabs' in ta and 'your teaching team.' in ta.lower() and 'add one teacher' in ta.lower() and 'nav-add_teachers' not in tl and '>add teachers</span>' not in tl.lower())
+          'tt-tabs' in tl and 'tt-tabs' in ta and 'your teaching team' in ta.lower() and 'add one teacher' in ta.lower() and 'nav-add_teachers' not in tl and '>add teachers</span>' not in tl.lower())
     _, _, grid = a.req('?page=add_teachers&mode=many')
     check('Add many teachers has the two ways: Type the list and Upload a file', 'data-who="teacher"' in grid and 'how=file' in grid and 'name="t[grade][0]"' in grid)
     typed = {'action': 'timport_typed', 'school_id': two, 'csrf': a.token('?page=add_teachers&mode=many'),
@@ -1236,7 +1565,7 @@ def test_messages(acc):
     a, p, other, t = Client(), Client(), Client(), Client()
     a.login('admin', acc['admin']['id'], acc['admin']['pw'])
     prepin = a.req('index.php', {'action':'message_preview','csrf':a.token(), 'scope':'teachers','subject':'Blocked','body':'Blocked'})
-    check('Messages cannot be sent before admin PIN verification', prepin[0] in (401,403))
+    check('Messages need a signed-in administrator', Client().req('index.php', {'action':'message_preview','scope':'teachers','subject':'x','body':'x'})[0] in (401,403))
     a.req('index.php', {'action':'admin_pin','csrf':a.token(), 'pin':acc['admin']['pin']})
     p.login('pupil', acc['pupil1']['id'], acc['pupil1']['pw'])
     other.login('pupil', acc['pupil6']['id'], acc['pupil6']['pw'])
@@ -1343,7 +1672,7 @@ def test_bug_workflow(acc):
     def data(status,reply='',points=0,confirm='0'):
         version=q(f'SELECT COALESCE(MAX(id),0) FROM bug_report_updates WHERE report_id={rid}')
         return {'action':'bug_report_update','id':rid,'status':status,'reply':reply,'deduct_xp':points,'confirm_false':confirm,'version':version,'csrf':a.token('?page=bugs')}
-    check('Admin panel shows fixed penalty with no manual amount input','Automatic false-report deduction: 10 XP' in a.req(page+'&id='+str(rid))[2] and 'name="deduct_xp"' not in a.req(page+'&id='+str(rid))[2])
+    check('Admin panel shows no XP penalty and no manual amount input','false-report deduction' not in a.req(page+'&id='+str(rid))[2] and 'name="deduct_xp"' not in a.req(page+'&id='+str(rid))[2])
     check('Other pupils cannot inspect a private report',other.req(page+'&id='+str(rid))[0]==404)
     check('Report text is escaped','&lt;script&gt;' in a.req(page+'&id='+str(rid))[2])
     d=data('processing','We are checking this.');d.pop('csrf')
@@ -1369,16 +1698,16 @@ def test_bug_workflow(acc):
     check('Failed rejection leaves XP unchanged',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='80')
     rejected=data('rejected','Reviewed with the teacher: this report was deliberately false.',9999,'1')
     a.req('index.php',rejected)
-    check('Confirmed rejection deducts fixed automatic XP despite a tampered amount',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='70' and q(f'SELECT deducted_xp FROM bug_reports WHERE id={rid}')=='10')
+    check('A rejected report takes no XP, even with a tampered amount (v210)',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='80' and q(f'SELECT deducted_xp FROM bug_reports WHERE id={rid}')=='0')
     a.req('index.php',rejected)
     a.req('index.php',data('rejected','You may contact your teacher about this decision.',20,'1'))
-    check('Duplicate submissions and later replies never deduct twice',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='70')
-    check('Reporter sees rejection reason and actual deduction','XP deducted: 10' in p.req(page+'&id='+str(rid))[2])
+    check('Duplicate submissions and later replies never deduct',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='80')
+    check('Reporter sees the rejection reason and no XP deduction','XP deducted' not in p.req(page+'&id='+str(rid))[2])
     check('A rejected report cannot be reopened to deduct twice',a.req('index.php',data('open'))[0]==400)
     rid=report(p,'Second test report')
     q(f'UPDATE pupil_xp SET total=5 WHERE pupil_id={pid}')
     a.req('index.php',data('rejected','Confirmed false report.',100,'1'))
-    check('Deduction is capped at available earned XP',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='0' and q(f'SELECT deducted_xp FROM bug_reports WHERE id={rid}')=='5')
+    check('A low XP balance is never touched by a rejection',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='5' and q(f'SELECT deducted_xp FROM bug_reports WHERE id={rid}')=='0')
     rid=report(t,'Teacher test report')
     a.req('index.php',data('rejected','Reviewed with the teacher.',20,'1'))
     check('Teacher rejection records no pupil XP deduction',q(f'SELECT deducted_xp FROM bug_reports WHERE id={rid}')=='0')
@@ -1398,7 +1727,7 @@ def test_bug_workflow(acc):
         _,_,text=client.req('?page=messages&tab=school')
         check('Messages uses split-list and reading panels',('msg-shell' in text and 'msg-list' in text and 'msg-panel' in text) or ('mz-shell' in text and 'mz-inbox' in text and 'mz-pane' in text))
     _,_,text=a.req('?page=messages&compose=1')
-    check('Message compose remains inside selected panel','msg-shell has-selection' in text and 'New message' in text)
+    check('Message compose remains inside selected panel',('msg-shell has-selection' in text or 'mz-sentbox has-sel' in text) and 'New message' in text)
 
 
 def test_reading_verification(acc):
@@ -1474,6 +1803,114 @@ def test_reading_verification(acc):
     p.req('index.php',data,accept_json=True)
     check('Duplicate submission gives no extra XP',q(f'SELECT total FROM pupil_xp WHERE pupil_id={pid}')=='3')
 
+
+    # v209 Verify All Readings: only ticked, pending readings of the teacher's own pupils; never twice; no missing audio
+    q(f"UPDATE activity_completion SET status='retry' WHERE id={cid}")
+    p.req('index.php',data,accept_json=True)
+    b1=q(f"SELECT id FROM reading_verifications WHERE completion_id={cid} AND state='pending' ORDER BY id DESC LIMIT 1")
+    done=q("SELECT id FROM reading_verifications WHERE state='verified' ORDER BY id LIMIT 1")
+    _,_,page=t.req('?page=reading_reviews&show=pending')
+    check('Verify All Readings shows the pending count, filters and ticks that open after playing','data-rv-batch' in page and 'data-rv-pick' in page and 'disabled' in page and 'name="pupil"' in page and 'name="section"' in page)
+    batch={'action':'reading_verify_batch','ids[]':[b1,done,'99999999'],'csrf':t.token('?page=reading_reviews')}
+    status,_,text=t.req('index.php',batch)
+    check('Batch verifies only the ticked pending reading and skips verified or unknown ones',status==200 and q(f'SELECT state FROM reading_verifications WHERE id={b1}')=='verified' and q(f"SELECT COUNT(*) FROM audit_log WHERE action='reading_verify_batch'")=='1')
+    t.req('index.php',batch)
+    check('Sending the same batch again verifies nothing twice',q(f"SELECT COUNT(*) FROM response_history WHERE completion_id={cid} AND status='verified'")==q(f"SELECT COUNT(*) FROM reading_verifications WHERE completion_id={cid} AND state='verified'"))
+    check('A pupil cannot send Verify All Readings',p.req('index.php',dict(batch,csrf=p.token()))[0]==403)
+    check('An empty batch is refused',t.req('index.php',{'action':'reading_verify_batch','csrf':t.token('?page=reading_reviews')})[0]==400)
+
+def test_checkpoint_video(acc):
+    """v227 Checkpoint video: sent with the answer, and the teacher is told when the camera was off."""
+    import base64
+    section('Checkpoint video')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    p,t=Client(),Client()
+    p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw']);t.login('teacher',acc['teacher']['id'],acc['teacher']['pw'])
+    pid=int(acc['pupil1']['uid']);tid=int(q("SELECT id FROM users WHERE public_id='T2099001'"))
+    q(f"INSERT INTO settings(setting_key,setting_value) VALUES('cpv_on_{tid}','1') ON DUPLICATE KEY UPDATE setting_value='1'")
+    level=int(q(f'SELECT level_id FROM pupil_level_assignments WHERE pupil_id={pid}') or 1)
+    mod=q(f'SELECT id FROM modules WHERE level_id={level} ORDER BY grade_level IS NOT NULL,grade_level LIMIT 1')
+    grade=q(f'SELECT COALESCE(grade_level,1) FROM modules WHERE id={mod}');q(f'UPDATE pupils SET grade_level={grade} WHERE user_id={pid}')
+    aids=[]
+    q(f"INSERT INTO lessons(module_id,position,title,objectives,teacher_guide,source_pages) VALUES({mod},-20002,'Video test','','','[]')")
+    lid=q('SELECT MAX(id) FROM lessons')
+    for k in range(2):
+        q(f"INSERT INTO activities(lesson_id,phase,position,title,type,instructions,prompt,narration,expected_text,xp_reward,source_page,source_excerpt,response_mode) VALUES({lid},'pre',{k+1},'Read cat','reading','Read aloud.','cat','','cat',10,99999,'','answer')")
+        aids.append((lid,q('SELECT MAX(id) FROM activities')))
+    status,_url,text=p.req(f'?page=lesson&id={aids[0][0]}&activity={aids[0][1]}&go=1')
+    import re as _re
+    check('The checkpoint page opens the camera window by itself',status==200 and 'name="bulig-cpv"' in text and 'assets/cpv' in text,str(status)+' '+_url+' '+str(_re.findall(r'name="activity_id" value="\d+"|bulig-cpv[^>]*|<title>[^<]*',text)))
+    video='data:video/webm;codecs=vp8;base64,'+base64.b64encode(bytes.fromhex('1a45dfa3')+bytes(3000)).decode()
+    base={'action':'submit','response':'(voice recording) said: cat','heard':'1','transcript':'cat','csrf':p.token()}
+    status,_,text=p.req('index.php',dict(base,activity_id=aids[0][1],cp_video=video,cp_video_secs='5'),accept_json=True)
+    cid=q(f'SELECT id FROM activity_completion WHERE pupil_id={pid} AND activity_id={aids[0][1]}')
+    check('A checkpoint video is saved with the answer',status==200 and bool(cid) and q(f'SELECT secs FROM checkpoint_videos WHERE completion_id={cid}')=='5',text[:160])
+    audio='data:audio/webm;base64,'+base64.b64encode(bytes.fromhex('1a45dfa3')+bytes(1000)).decode()
+    status,_,text=p.req('index.php',dict(base,activity_id=aids[1][1],cp_video='',cp_video_off='1',secs='2',**{'wc[0]':'100|','coach_audio[0]':audio},csrf=p.token()),accept_json=True)
+    cid2=q(f'SELECT id FROM activity_completion WHERE pupil_id={pid} AND activity_id={aids[1][1]}')
+    check('When the camera was off, the answer is still saved and marked "no video"',status==200 and bool(cid2) and bool(q(f"SELECT 1 FROM settings WHERE setting_key='cpv_off_{cid2}'")),text[:160])
+    _,_,page=t.req('?page=reading_reviews')
+    check('The teacher sees the video and the "No video" note',('page=cp_video' in page) and ('The camera was off or not allowed' in page),f"video {'page=cp_video' in page} off {'The camera was off' in page} rv {q(f'SELECT completion_id,state FROM reading_verifications WHERE completion_id IN ({cid},{cid2})')}")
+    vid=q("SELECT id FROM checkpoint_videos ORDER BY id DESC LIMIT 1")
+    ad=Client();ad.login('admin',acc['admin']['id'],acc['admin']['pw']);ad.req('index.php',{'action':'admin_pin','csrf':ad.token(),'pin':acc['admin']['pin']})
+    check('Only the pupil’s teacher can watch a checkpoint video (not the administrator, not the pupil)',ad.req(f'?page=cp_video&id={vid}')[0]==404 and p.req(f'?page=cp_video&id={vid}')[0]==404 and t.req(f'?page=cp_video&id={vid}')[0] in (200,206))
+
+def test_v228_insights(acc):
+    """v228 Class heatmap, reading speed chart and the speed-drop signal."""
+    section('Class heatmap and reading speed')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    t,p=Client(),Client()
+    t.login('teacher',acc['teacher']['id'],acc['teacher']['pw']);p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw'])
+    pid=int(acc['pupil1']['uid'])
+    st,_,text=t.req('?page=qcheck&level=2&grade=1')
+    check('Class results shows the class heatmap',st==200 and 'id="heatmap"' in text,str(st))
+    for i,v in enumerate([40,36,31]):q(f"INSERT INTO fluency_log(pupil_id,activity_id,wpm,accuracy,reading_level,secs,created_at) VALUES({pid},1,{v},92,'Instructional',60,NOW()-INTERVAL {3-i} DAY)")
+    st,_,text=t.req('?page=dashboard')
+    check('Teacher Home flags a pupil whose reading speed went down 3 times',st==200 and 'Reading speed went down 3 times' in text,str(st))
+    st,_,text=t.req(f'?page=pupil&id={pid}&tab=growth')
+    check('The pupil Growth tab shows the reading speed line chart',st==200 and 'class="rg-wpm"' in text,str(st))
+    st,_,text=p.req('?page=achievements')
+    check('The pupil sees My reading speed on My achievements',st==200 and 'my reading speed' in text.lower(),str(st))
+    q(f"DELETE FROM fluency_log WHERE pupil_id={pid}")
+
+def test_v230_tools(acc):
+    """v230 Practice words from the heatmap, quick review, weekly summary, compare schools, automatic backups, heatmap in the Section Data Report."""
+    section('Practice words, quick review, weekly summary and backups')
+    q=lambda sql:mysql('-N','-e',sql,db=DB['name']).stdout.strip()
+    t,p,o=Client(),Client(),Client()
+    t.login('teacher',acc['teacher']['id'],acc['teacher']['pw']);p.login('pupil',acc['pupil1']['id'],acc['pupil1']['pw'])
+    pid=int(acc['pupil1']['uid'])
+    st,_,text=t.req('index.php',{'action':'tp_assign','csrf':t.token('?page=qcheck'),'pupil':pid,'lesson':0,'words':'cat, Hat\nsun, <b>bad</b>','back':'?page=qcheck'})
+    saved=q(f"SELECT setting_value FROM settings WHERE setting_key='tp_words_{pid}'")
+    check('A teacher sends practice words to their pupil',st==200 and '"cat"' in saved and '"hat"' in saved and 'bad' not in saved,saved[:120])
+    st,_,text=p.req('?page=practice')
+    check('The pupil sees From your teacher with the words',st==200 and 'from your teacher' in text.lower() and '>cat<' in text,str(st))
+    check('The pupil gets a notification about the new words',q(f"SELECT COUNT(*) FROM notifications WHERE user_id={pid} AND title LIKE 'New practice words%'")!='0')
+    st,_,text=t.req('index.php',{'action':'tp_assign','csrf':t.token('?page=qcheck'),'pupil':999999,'lesson':0,'words':'cat'})
+    check('Practice words cannot go to a pupil who is not yours',q("SELECT COUNT(*) FROM settings WHERE setting_key='tp_words_999999'")=='0')
+    q(f"DELETE FROM settings WHERE setting_key='tp_words_{pid}'")
+    st,_,text=t.req('?page=reading_reviews&show=pending&quick=1')
+    check('Quick review opens with its bar',st==200 and 'rv-qbar' in text,str(st))
+    st,_,text=t.req('?page=dashboard&week=1')
+    check('Teacher Home shows the weekly summary when opened from the note',st==200 and 'id="week"' in text and 'learned this week' in text,str(st))
+    m=re.search(r'id="pc-sd".*?<select name="section"><option value="(\d+)"',t.req('?page=print')[2],re.S)
+    if m:
+        sid=m.group(1)
+        st,_,text=t.req(f'?page=section_report&section={sid}&level=6&p[]=heat')
+        check('The Section Data Report has the Class Heatmap page',st==200 and 'sd-heat' in text,str(st))
+    o.login('admin',acc['admin']['id'],acc['admin']['pw'])
+    st,_,text=o.req('?page=backup_auto')
+    check('Last night backup download says when there is none yet',st==404,str(st))
+    out=subprocess.run(['php','cron/backup.php'],capture_output=True,text=True,env=env())
+    import glob,gzip
+    files=sorted(glob.glob(os.path.join(ROOT,'storage/backups/auto/BULIG-auto-*.sql.gz')))
+    ok=bool(files) and b'CREATE TABLE' in gzip.open(files[-1]).read(400000)
+    check('The nightly backup saves the database as a .sql.gz file',out.returncode==0 and ok,(out.stdout+out.stderr)[-300:])
+    st,_,text=o.req('?page=backup_auto')
+    check('The administrator downloads last night\'s backup',st==200 and text[:2]!='<!',str(st))
+    st,_,text=t.req('?page=backup_auto')
+    check('A teacher cannot download a backup',st!=200 or 'CREATE TABLE' not in text,str(st))
+    for f in files:os.remove(f)
 
 def main():
     os.chdir(ROOT)

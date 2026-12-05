@@ -69,11 +69,15 @@
  function setBtn(){book.classList.toggle('reading',reading);const b=book.querySelector('[data-story-listen] span');if(b)b.textContent=reading?'Stop':'Listen';}
  function stop(){reading=false;run++;clearTimeout(timer);if(synth)synth.cancel();book.querySelectorAll('.on').forEach(x=>{if(!x.closest('.cm-dots'))x.classList.remove('on');});setBtn();}
  function speak(text,who,onWord,done){
-  if(!synth){timer=setTimeout(done,Math.max(1500,text.split(' ').length*380));return;}
+  /* v230 read-along: when the voice gives no word timings (many Android voices), the words light up one by one on a timer */
+  const st=[];let q=0;text.split(' ').forEach(w=>{st.push(q);q+=w.length+1;});let gotB=false,wi=0,wt=null;
+  const step=r=>{if(gotB||wi>=st.length)return;onWord(st[wi]);const w=text.split(' ')[wi]||'';wi++;wt=setTimeout(()=>step(r),Math.max(230,w.length*75)/r);};
+  if(!synth){step(1);timer=setTimeout(()=>{clearTimeout(wt);done();},Math.max(1500,text.split(' ').length*380));return;}
   const s=voice(who),u=new SpeechSynthesisUtterance(text);if(s.v){u.voice=s.v;u.lang=s.v.lang;}else u.lang='en-US';u.pitch=s.pitch;u.rate=s.rate;
-  let ended=false;const fin=()=>{if(ended)return;ended=true;clearTimeout(guard);done();};
+  let ended=false;const fin=()=>{if(ended)return;ended=true;clearTimeout(guard);clearTimeout(wt);done();};
   const guard=setTimeout(fin,text.length*140+6000);
-  u.onboundary=e=>{if(e.name&&e.name!=='word')return;onWord(e.charIndex||0);};u.onend=fin;u.onerror=fin;
+  u.onboundary=e=>{if(e.name&&e.name!=='word')return;gotB=true;clearTimeout(wt);onWord(e.charIndex||0);};u.onend=fin;u.onerror=fin;
+  u.onstart=()=>{setTimeout(()=>{if(!gotB&&!ended)step(s.rate||1);},650);};
   if(who==='Jarvis'||who==='Robot')beep();synth.speak(u);
  }
  function readPage(id){

@@ -1,3 +1,8 @@
+# LiteSpeed (Hostinger): turn off the server's "verify you are human" reCAPTCHA page. A class of pupils on one school Wi-Fi
+# shares one internet address and loads many files at once, which the server can mistake for a bot.
+<IfModule LiteSpeed>
+LsRecaptcha 0
+</IfModule>
 Options -Indexes
 <FilesMatch "\.(php|phtml|phar)$">
 <IfModule mod_headers.c>
